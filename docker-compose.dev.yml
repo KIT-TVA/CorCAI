@@ -17,12 +17,18 @@ services:
       RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
       RUSTFS_ACCESS_KEY: "root"
       RUSTFS_SECRET_KEY: "changeme"
+    # Named volume: project files survive "docker compose down" (only "down -v" deletes them)
+    volumes:
+      - rustfs-data:/data
 
 
   mongo:
     image: mongo
     ports:
       - "27017:27017"
+    # Named volume: projects survive "docker compose down" (only "down -v" deletes them)
+    volumes:
+      - mongo-data:/data/db
 
   webcorc-backend:
     build:
@@ -63,3 +69,7 @@ services:
           path: "./frontend/package.json"
     ports:
       - "4200:4200"
+
+volumes:
+  rustfs-data:
+  mongo-data:

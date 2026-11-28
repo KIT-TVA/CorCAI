@@ -12,6 +12,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyExistsException;
 import software.amazon.awssdk.services.s3.model.BucketAlreadyOwnedByYouException;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @ExecuteOn(TaskExecutors.SCHEDULED)
 @Singleton
@@ -20,6 +21,8 @@ public class CreateBucketOnStartup implements ApplicationEventListener<StartupEv
     private static final String BUCKET_FOUND = "found bucket: %s";
     private static final String BUCKET_CREATED = "created new bucket: %s";
     private static final String BUCKET_CREATION_ERROR = "exception occured when creating bucket %s:\n%s";
+    private static final String BUCKET_REJECTED_ERROR = "storage server rejected creating bucket %s: %s\n"
+            + "Project files cannot be saved. Check that aws.region (env S3_REGION) matches the storage server's region.";
     private static final Logger LOGGER = Logger.getGlobal();
 
     private S3ClientProvider s3ClientProvider;
@@ -43,6 +46,14 @@ public class CreateBucketOnStartup implements ApplicationEventListener<StartupEv
             LOGGER.info(String.format(BUCKET_CREATED, bucketName));
         } catch (BucketAlreadyExistsException | BucketAlreadyOwnedByYouException e) {
             LOGGER.info(String.format(BUCKET_FOUND, bucketName));
+        } catch (S3Exception e) {
+            LOGGER.warning(
+                    String.format(
+                            BUCKET_REJECTED_ERROR,
+                            bucketName,
+                            e.getMessage()
+                    )
+            );
         } catch (SdkClientException e) {
             LOGGER.warning(
                     String.format(

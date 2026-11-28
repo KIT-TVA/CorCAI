@@ -36,7 +36,8 @@ mongodb:
 aws:
   accessKeyId: '${RUSTFS_ACCESS_KEY:root}'
   secretKey: '${RUSTFS_SECRET_KEY:changeme}'
-  region: 'eu-west-1'
+  # Must match the storage server's region, otherwise creating the bucket fails. RustFS uses us-east-1.
+  region: '${S3_REGION:us-east-1}'
   s3:
     enabled: true
     path-style-access-enabled: true
