@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 
-@ServerFilter("/editor/askquestion")
+@ServerFilter({"/editor/askquestion", "/agents/**"})
 public class RateLimitFilter {
 
     private static final Logger LOGGER = Logger.getGlobal();

@@ -118,6 +118,16 @@ export class CbcFormulaMapperService {
       return;
     }
 
+    const imported = this.importStatementOfType(statement);
+    if (imported && statement.proofResults) {
+      imported.proofResults = statement.proofResults;
+    }
+    return imported;
+  }
+
+  private importStatementOfType(
+    statement: IAbstractStatement,
+  ): AbstractStatement | undefined {
     switch (statement.type) {
       case Statement.TYPE:
         return this.importSimpleStatement(statement as IStatement);

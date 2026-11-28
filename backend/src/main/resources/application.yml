@@ -52,6 +52,11 @@ kit.baseUrl: '${KIT_API_BASE_URL:https://ki-toolbox.scc.kit.edu/api}'
 
 development: '${DEVELOPMENT:false}'
 
+agents:
+  precheck:
+    # Max time KeY may spend checking one repair proposal before it is shown to the user
+    timeout-seconds: 30
+
 rate-limit:
   enabled: true
   requests-per-minute: 10

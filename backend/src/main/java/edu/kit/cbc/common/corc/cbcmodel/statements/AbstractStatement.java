@@ -54,7 +54,9 @@ public abstract class AbstractStatement implements Generatable {
     /*
      * KeY results for this node's own checks from the last verification.
      * Children keep their own results. Checks skipped because they were already proven are not listed.
+     * Read-only in JSON: results sent back by a client are ignored, so stale results never mix with new ones.
      */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private List<ProofResult> proofResults = new ArrayList<>();
 
     public abstract boolean prove(ProofContext proofContext);

@@ -49,6 +49,17 @@
                         {{ _node.statement.nodeState}}
                     </span>
                 </button>
+                @if (repairService.canRepair(_node)) {
+                    <p-button
+                            text
+                            icon="pi pi-wrench"
+                            severity="help"
+                            class="cursor-pointer"
+                            title="Suggest a repair (AI)"
+                            (click)="openRepair()"
+                    >
+                    </p-button>
+                }
                 @if (_node.parent) {
                     <p-button
                             text

@@ -110,6 +110,7 @@ export class VerificationService {
       currentStatements.forEach((stmt, index) => {
         stmt.isProven = newStatements[index]?.isProven;
         stmt.nodeState = newStatements[index]?.isProven ? "verified" : "failed";
+        stmt.proofResults = newStatements[index]?.proofResults ?? [];
       });
       if (
         (currentFormula as LocalCBCFormula).statement &&
@@ -174,6 +175,7 @@ export class VerificationService {
           const proven = newStatements[i]?.isProven ?? false;
           stmt.isProven = proven;
           stmt.nodeState = proven ? "verified" : "failed";
+          stmt.proofResults = newStatements[i]?.proofResults ?? [];
       });
 
       if (
