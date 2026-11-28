@@ -46,6 +46,8 @@ openai.accessToken: '${OPENAI_ACCESS_TOKEN:changeme}'
 anthropic.accessToken: '${ANTHROPIC_ACCESS_TOKEN:changeme}'
 xai.accessToken: '${XAI_ACCESS_TOKEN:changeme}'
 google.accessToken: '${GOOGLE_ACCESS_TOKEN:changeme}'
+kit.accessToken: '${KIT_ACCESS_TOKEN:changeme}'
+kit.baseUrl: '${KIT_API_BASE_URL:https://ki-toolbox.scc.kit.edu/api}'
 
 development: '${DEVELOPMENT:false}'
 

@@ -48,7 +48,7 @@ export interface LLMMessage {
 /**
  * Available LLM provider identifiers matching the backend enum.
  */
-export type LLMProviderType = "OPENAI" | "ANTHROPIC" | "XAI" | "GOOGLE"
+export type LLMProviderType = "OPENAI" | "ANTHROPIC" | "XAI" | "GOOGLE" | "KIT"
 
 /**
  * Request body sent to the backend /editor/askquestion endpoint.

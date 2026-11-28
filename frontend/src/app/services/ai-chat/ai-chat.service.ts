@@ -13,6 +13,9 @@ export interface LLMProviderOption {
 }
 
 export const LLM_PROVIDERS: LLMProviderOption[] = [
+  { label: "KIT Mistral (free)", provider: "KIT", model: "kit.mistral-small-4-119b-a8b" },
+  { label: "KIT Claude Sonnet", provider: "KIT", model: "google.claude-sonnet-5.5" },
+  { label: "KIT GPT", provider: "KIT", model: "azure.gpt-5.5" },
   { label: "GPT", provider: "OPENAI", model: "gpt-5.5" },
   { label: "Claude", provider: "ANTHROPIC", model: "claude-opus-4-7" },
   { label: "Grok", provider: "XAI", model: "grok-4.3" },
@@ -35,7 +38,7 @@ export class AiChatService {
 
   private _messages: AiMessage[] = [];
   private _freeId: number = 0;
-  private _selectedProvider: LLMProviderOption = LLM_PROVIDERS[1];
+  private _selectedProvider: LLMProviderOption = LLM_PROVIDERS[0];
   private _awaitingSynthesisResponse = false;
   private _synthesisInProgress = false;
   private _synthesisTarget?: BehaviorSubject<ICondition>;
