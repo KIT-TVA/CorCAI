@@ -8,7 +8,11 @@ import edu.kit.cbc.common.corc.cbcmodel.Condition;
 import edu.kit.cbc.common.corc.cbcmodel.StatementType;
 import edu.kit.cbc.common.corc.codegeneration.Generatable;
 import edu.kit.cbc.common.corc.proof.ProofContext;
+import edu.kit.cbc.common.corc.proof.ProofResult;
+import edu.kit.cbc.common.corc.proof.ProofStatus;
 import io.micronaut.serde.annotation.Serdeable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -47,6 +51,26 @@ public abstract class AbstractStatement implements Generatable {
     @JsonProperty(value = "isProven", required = true)
     protected boolean isProven;
 
+    /*
+     * KeY results for this node's own checks from the last verification.
+     * Children keep their own results. Checks skipped because they were already proven are not listed.
+     */
+    private List<ProofResult> proofResults = new ArrayList<>();
+
     public abstract boolean prove(ProofContext proofContext);
+
+    /**
+     * Stores a KeY result on this node.
+     *
+     * @param result the KeY result to store
+     * @return true if the check was proven
+     */
+    protected boolean recordProofResult(ProofResult result) {
+        if (this.proofResults == null) {
+            this.proofResults = new ArrayList<>();
+        }
+        this.proofResults.add(result);
+        return result.status() == ProofStatus.PROVEN;
+    }
 
 }

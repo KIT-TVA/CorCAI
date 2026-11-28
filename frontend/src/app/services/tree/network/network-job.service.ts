@@ -6,7 +6,7 @@ import {
 import { Injectable, inject } from "@angular/core";
 import { ICBCFormula, LocalCBCFormula } from "../../../types/CBCFormula";
 import { environment } from "../../../../environments/environment";
-import { catchError, map, Observable, of } from "rxjs";
+import { catchError, map, Observable, of, tap } from "rxjs";
 import { VerificationService } from "../verification/verification.service";
 import { ConsoleService } from "../../console/console.service";
 import { ProjectService } from "../../project/project.service";
@@ -93,7 +93,15 @@ export class NetworkJobService {
               .get<ICBCFormula>(
                 environment.apiUrl + NetworkJobService.verifyResultPath + uuid,
               )
-              .pipe(map((formula) => this.mapper.importFormula(formula)))
+              .pipe(
+                tap((rawFormula) =>
+                  this.verificationService.reportProofResults(
+                    consoleGroup,
+                    rawFormula,
+                  ),
+                ),
+                map((formula) => this.mapper.importFormula(formula)),
+              )
               .subscribe((formula: LocalCBCFormula) => {
                 this.verificationService.next(consoleGroup, formula, urn);
                 this.projectService.downloadWorkspace();
@@ -179,7 +187,15 @@ export class NetworkJobService {
               .get<ICBCFormula>(
                 environment.apiUrl + NetworkJobService.verifyResultPath + uuid,
               )
-              .pipe(map((formula) => this.mapper.importFormula(formula)))
+              .pipe(
+                tap((rawFormula) =>
+                  this.verificationService.reportProofResults(
+                    consoleGroup,
+                    rawFormula,
+                  ),
+                ),
+                map((formula) => this.mapper.importFormula(formula)),
+              )
               .subscribe((formula: LocalCBCFormula) => {
                 this.verificationService.nextStatement(
                   consoleGroup,

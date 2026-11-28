@@ -8,6 +8,11 @@ import { IAbstractStatement } from "../../../types/statements/abstract-statement
 import { AbstractStatementNode } from "../../../types/statements/nodes/abstract-statement-node";
 import { GlobalSettingsService } from "../../global-settings.service";
 import { ConsoleInfoLine, ConsoleLogGroup } from "../../console/log";
+import {
+  collectProofResults,
+  describeObligation,
+  formatOpenGoal,
+} from "../../../types/proof-result";
 
 /**
  * Service to distribute the verification result from the http response to the tree service.
@@ -46,6 +51,46 @@ export class VerificationService {
       default:
         group.lines.push(new ConsoleInfoLine(msg));
         break;
+    }
+  }
+
+  /**
+   * Adds a console line for every check KeY could not prove, so the user sees why verification failed.
+   * @param group The console group of the current verification
+   * @param rawFormula The verification result exactly as sent by the backend (before mapping)
+   */
+  public reportProofResults(group: ConsoleLogGroup, rawFormula: unknown) {
+    for (const { statementName, result } of collectProofResults(rawFormula)) {
+      const check = describeObligation(result.obligation);
+      if (result.status === "FAILED") {
+        group.lines.push(
+          new ConsoleInfoLine(
+            `"${statementName}": KeY could not prove that ${check}.`,
+            "pi pi-times-circle",
+          ),
+        );
+        for (const openGoal of result.openGoals) {
+          group.lines.push(
+            new ConsoleInfoLine(formatOpenGoal(openGoal), "pi pi-info-circle"),
+          );
+        }
+        const hidden = result.totalOpenGoals - result.openGoals.length;
+        if (hidden > 0) {
+          group.lines.push(
+            new ConsoleInfoLine(
+              `... and ${hidden} more unproven case(s).`,
+              "pi pi-info-circle",
+            ),
+          );
+        }
+      } else if (result.status === "ERROR") {
+        group.lines.push(
+          new ConsoleInfoLine(
+            `"${statementName}": KeY could not check that ${check}. ${result.errorMessage ?? ""}`.trim(),
+            "pi pi-exclamation-triangle",
+          ),
+        );
+      }
     }
   }
 

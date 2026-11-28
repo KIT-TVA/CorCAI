@@ -5,6 +5,7 @@ import edu.kit.cbc.common.corc.parsing.condition.ConditionPrinter;
 import edu.kit.cbc.common.corc.proof.KeYProof;
 import edu.kit.cbc.common.corc.proof.KeYProofGenerator;
 import edu.kit.cbc.common.corc.proof.ProofContext;
+import edu.kit.cbc.common.corc.proof.ProofObligation;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,7 +63,7 @@ public class SelectionStatement extends AbstractStatement {
             this
         );
 
-        this.isPreProven = proof.execute();
+        this.isPreProven = recordProofResult(proof.execute(ProofObligation.PRE_IMPLIES_GUARDS));
 
         if (!this.isPreProven) {
             proofContext.getLogger().accept("ERROR: P => G | G | G could not be proven for statement \"" + this.getName() + "\"");

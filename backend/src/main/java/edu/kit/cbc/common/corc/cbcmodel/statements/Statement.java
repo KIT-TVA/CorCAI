@@ -10,6 +10,7 @@ import edu.kit.cbc.common.corc.parsing.program.ProgramPrinter;
 import edu.kit.cbc.common.corc.proof.KeYProof;
 import edu.kit.cbc.common.corc.proof.KeYProofGenerator;
 import edu.kit.cbc.common.corc.proof.ProofContext;
+import edu.kit.cbc.common.corc.proof.ProofObligation;
 import io.micronaut.serde.annotation.Serdeable;
 import lombok.Data;
 
@@ -34,7 +35,7 @@ public class Statement extends AbstractStatement {
         KeYProofGenerator proofGenerator = new KeYProofGenerator(proofContext);
         KeYProof proof = proofGenerator.generateStatement(this);
 
-        this.isProven = proof.execute();
+        this.isProven = recordProofResult(proof.execute(ProofObligation.STATEMENT_CORRECTNESS));
 
         return this.isProven();
     }

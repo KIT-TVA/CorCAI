@@ -1,5 +1,7 @@
 package edu.kit.cbc.common.corc.proof;
 
+import de.uka.ilkd.key.pp.LogicPrinter;
+import de.uka.ilkd.key.proof.Goal;
 import de.uka.ilkd.key.proof.Proof;
 import edu.kit.cbc.common.corc.KeYInteraction;
 import edu.kit.cbc.common.corc.cbcmodel.Assignment;
@@ -20,6 +22,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -47,6 +50,9 @@ public class KeYProof {
         }
         """;
 
+    private static final int MAX_REPORTED_OPEN_GOALS = 5;
+    private static final int MAX_OPEN_GOAL_LENGTH = 2000;
+
     private static final String PROGRAM_VARIABLE_SEPARATOR = "\n\t";
     private static final String INCLUDED_FILES_SEPARATOR = ", ";
     private static final String GLOBAL_CONDITIONS_SEPARATOR = " & ";
@@ -63,17 +69,55 @@ public class KeYProof {
     private final List<Condition> globalConditions;
     private final List<Assignment> additionalAssignments;
 
-    public boolean execute() {
+    /**
+     * Runs KeY on this proof problem and reports which goals, if any, remained open.
+     *
+     * @param obligation the kind of check this proof establishes, copied into the result
+     * @return the detailed proof result
+     */
+    public ProofResult execute(ProofObligation obligation) {
         try {
             File keyFile = this.createProofFile();
             System.out.println("Created proof file: " + keyFile.getAbsolutePath());
             Proof proof = KeYInteraction.startKeyProof(keyFile, false);
-            System.out.println("Proof result: " + (proof != null && proof.closed()));
-            return proof != null && proof.closed();
-        } catch (IOException e) {
+            if (proof == null) {
+                System.out.println("Proof result: error (KeY could not load the problem)");
+                return ProofResult.error(obligation, "KeY could not load the generated proof problem.");
+            }
+            System.out.println("Proof result: " + proof.closed());
+            if (proof.closed()) {
+                return ProofResult.proven(obligation);
+            }
+            return ProofResult.failed(obligation, printOpenGoals(proof), proof.openGoals().size());
+        } catch (IOException | RuntimeException e) {
             e.printStackTrace();
-            return false;
+            return ProofResult.error(obligation, "KeY failed with " + e.getClass().getSimpleName() + ".");
         }
+    }
+
+    /**
+     * Turns KeY's open goals into readable text, limited in number and length
+     * because they are later sent to the frontend and to an LLM.
+     */
+    private static List<String> printOpenGoals(Proof proof) {
+        List<String> printed = new ArrayList<>();
+        for (Goal goal : proof.openGoals()) {
+            if (printed.size() >= MAX_REPORTED_OPEN_GOALS) {
+                break;
+            }
+            String sequent;
+            try {
+                sequent = LogicPrinter.quickPrintSequent(goal.sequent(), proof.getServices());
+            } catch (RuntimeException e) {
+                sequent = String.valueOf(goal.sequent());
+            }
+            sequent = sequent.strip();
+            if (sequent.length() > MAX_OPEN_GOAL_LENGTH) {
+                sequent = sequent.substring(0, MAX_OPEN_GOAL_LENGTH) + " ...";
+            }
+            printed.add(sequent);
+        }
+        return printed;
     }
 
     private File createProofFile() throws IOException {

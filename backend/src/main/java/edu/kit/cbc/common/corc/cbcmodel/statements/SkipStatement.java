@@ -3,6 +3,7 @@ package edu.kit.cbc.common.corc.cbcmodel.statements;
 import edu.kit.cbc.common.corc.proof.KeYProof;
 import edu.kit.cbc.common.corc.proof.KeYProofGenerator;
 import edu.kit.cbc.common.corc.proof.ProofContext;
+import edu.kit.cbc.common.corc.proof.ProofObligation;
 
 public class SkipStatement extends AbstractStatement {
     @Override
@@ -13,7 +14,7 @@ public class SkipStatement extends AbstractStatement {
         KeYProof proof = proofGenerator.generateImplicationProof(this.getPreCondition(),
             this.getPostCondition(), this);
 
-        boolean proven = proof.execute();
+        boolean proven = recordProofResult(proof.execute(ProofObligation.PRE_IMPLIES_POST));
 
         this.isProven = proven;
 

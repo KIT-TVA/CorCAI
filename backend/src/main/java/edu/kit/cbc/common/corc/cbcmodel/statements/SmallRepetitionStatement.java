@@ -5,6 +5,7 @@ import edu.kit.cbc.common.corc.parsing.condition.ConditionPrinter;
 import edu.kit.cbc.common.corc.proof.KeYProof;
 import edu.kit.cbc.common.corc.proof.KeYProofGenerator;
 import edu.kit.cbc.common.corc.proof.ProofContext;
+import edu.kit.cbc.common.corc.proof.ProofObligation;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
@@ -32,7 +33,7 @@ public class SmallRepetitionStatement extends AbstractStatement {
 
         if (!isVariantProven) {
             KeYProof variantProof = proofGenerator.generateVariantProof(variant, invariant, guard, this);
-            this.isVariantProven = variantProof.execute();
+            this.isVariantProven = recordProofResult(variantProof.execute(ProofObligation.VARIANT_TERMINATION));
 
             if (!this.isVariantProven) {
                 proofContext.getLogger().accept("ERROR: Proving that the variant of statement \"" + this.getName() + "\" is a variant failed!");
@@ -46,7 +47,7 @@ public class SmallRepetitionStatement extends AbstractStatement {
                     this.invariant,
                     this
             );
-            this.isPreProven = preImpliesInvariant.execute();
+            this.isPreProven = recordProofResult(preImpliesInvariant.execute(ProofObligation.PRE_IMPLIES_INVARIANT));
 
             if (!this.isPreProven) {
                 proofContext.getLogger().accept("ERROR: The implication of Pre => Invariant failed for statement: "
@@ -60,7 +61,7 @@ public class SmallRepetitionStatement extends AbstractStatement {
                 Condition.fromListToConditionAnd(List.of(this.invariant, Condition.not(this.guard))),
                 this.getPostCondition(),
                 this);
-            this.isPostProven = postImpliesGuard.execute();
+            this.isPostProven = recordProofResult(postImpliesGuard.execute(ProofObligation.INVARIANT_AND_NOT_GUARD_IMPLIES_POST));
 
             if (!this.isPostProven) {
                 proofContext.getLogger().accept("ERROR: The implication of (Invariant && !Guard) => Post failed for statement: "
