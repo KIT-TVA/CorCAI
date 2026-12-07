@@ -62,10 +62,7 @@ public abstract class AbstractConditionPrinter {
                 printTree(cond);
                 print(")");
             }
-            case OldTree(IdentTree name) -> {
-                printTree(name);
-                print("_oldVal");
-            }
+            case OldTree(IdentTree name) -> printOld(name.name());
             case IdentTree(String identifier) -> {
                 print(identifier);
             }
@@ -94,6 +91,8 @@ public abstract class AbstractConditionPrinter {
     }
 
     protected abstract void printBinaryOperation(Tree lhs, Tree rhs, Operator.OperatorType type);
+
+    protected abstract void printOld(String variable);
 
     protected abstract void printLength(String variable);
 

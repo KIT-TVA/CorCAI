@@ -9,6 +9,12 @@ import { AbstractStatementNode } from "../../../types/statements/nodes/abstract-
 import { GlobalSettingsService } from "../../global-settings.service";
 import { ConsoleInfoLine, ConsoleLogGroup } from "../../console/log";
 
+import {
+  collectProofResults,
+  describeObligation,
+  formatOpenGoal,
+} from "../../../types/proof-result";
+
 /**
  * Service to distribute the verification result from the http response to the tree service.
  * @see TreeService
@@ -49,6 +55,46 @@ export class VerificationService {
     }
   }
 
+  /**
+   * Adds a console line for every check KeY could not prove, so the user sees why verification failed.
+   * @param group The console group of the current verification
+   * @param rawFormula The verification result exactly as sent by the backend (before mapping)
+   */
+  public reportProofResults(group: ConsoleLogGroup, rawFormula: unknown) {
+    for (const { statementName, result } of collectProofResults(rawFormula)) {
+      const check = describeObligation(result.obligation);
+      if (result.status === "FAILED") {
+        this.consoleService.addLineToGroup(group,
+          new ConsoleInfoLine(
+            `"${statementName}": KeY could not prove that ${check}.`,
+            "pi pi-times-circle",
+          ),
+        );
+        for (const openGoal of result.openGoals) {
+          this.consoleService.addLineToGroup(group,
+            new ConsoleInfoLine(formatOpenGoal(openGoal), "pi pi-info-circle"),
+          );
+        }
+        const hidden = result.totalOpenGoals - result.openGoals.length;
+        if (hidden > 0) {
+          this.consoleService.addLineToGroup(group,
+            new ConsoleInfoLine(
+              `... and ${hidden} more unproven case(s).`,
+              "pi pi-info-circle",
+            ),
+          );
+        }
+      } else if (result.status === "ERROR") {
+        this.consoleService.addLineToGroup(group,
+          new ConsoleInfoLine(
+            `"${statementName}": KeY could not check that ${check}. ${result.errorMessage ?? ""}`.trim(),
+            "pi pi-exclamation-triangle",
+          ),
+        );
+      }
+    }
+  }
+
   public async next(
     group: ConsoleLogGroup,
     formula: LocalCBCFormula,
@@ -56,25 +102,9 @@ export class VerificationService {
   ) {
     this.consoleService.finishLoading();
     if (formula.statement) {
-      const currentFormula = await this.projectService.getFileContent(urn);
-      const currentStatements = this.treeService.getStatementsFromFormula(
-        currentFormula as LocalCBCFormula,
-      );
-      const newStatements = this.treeService.getStatementsFromFormula(formula);
-      // The statements should be in the same order, since the structure should be unchanged.
-      currentStatements.forEach((stmt, index) => {
-        stmt.isProven = newStatements[index]?.isProven;
-        stmt.nodeState = newStatements[index]?.isProven ? "verified" : "failed";
-      });
-      if (
-        (currentFormula as LocalCBCFormula).statement &&
-        formula.statement.type == "ROOT" &&
-        (formula.statement as IRootStatement).statement?.isProven
-      ) {
-        (currentFormula as LocalCBCFormula).statement!.isProven = true;
-        (currentFormula as LocalCBCFormula).statement!.nodeState = "verified";
-      }
-      this.projectService.syncLocalFileContent(urn, currentFormula);
+      const current = await this.projectService.getFileContent(urn) as LocalCBCFormula;
+      const verified = this.treeService.getStatementsFromFormula(formula).slice(1);
+      this.applyNodeStates(current, urn, verified.map(node => node.isProven ? "verified" : "failed"), verified);
     }
     this.globalSettingsService.isVerifying = false;
     if (formula.isProven) {
@@ -96,6 +126,21 @@ export class VerificationService {
       );
       this.consoleService.setGroupStatus(group, "FAIL");
     }
+  }
+
+  /** Apply proof states in statement-tree preorder. The editor adds a visual root above the first statement. */
+  public applyNodeStates(formula: LocalCBCFormula, urn: string, states: IAbstractStatement["nodeState"][], verified?: IAbstractStatement[]) {
+    const [root, ...statements] = this.treeService.getStatementsFromFormula(formula);
+    if (!root || !states.length || statements.length !== states.length) return;
+    statements.forEach((node, index) => {
+      node.proofResults = verified?.[index]?.proofResults ?? [];
+      node.nodeState = states[index];
+      node.isProven = states[index] === "verified";
+    });
+    root.nodeState = states[0];
+    root.isProven = formula.isProven = states[0] === "verified";
+    this.treeService.refreshNodes();
+    this.projectService.syncLocalFileContent(urn, formula);
   }
 
   /**
@@ -130,6 +175,7 @@ export class VerificationService {
 
       currentStatements.forEach((stmt, i) => {
           const proven = newStatements[i]?.isProven ?? false;
+          stmt.proofResults = newStatements[i]?.proofResults ?? [];
           stmt.isProven = proven;
           stmt.nodeState = proven ? "verified" : "failed";
       });

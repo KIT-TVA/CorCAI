@@ -85,6 +85,9 @@ export class CbcFormulaMapperService {
       );
     }
 
+    rootStatement.isProven = formula.isProven;
+    rootStatement.nodeState = formula.isProven ? "verified" : statement?.nodeState ?? "unverified";
+
     return new LocalCBCFormula(
       formula.name,
       rootStatement,
@@ -118,25 +121,33 @@ export class CbcFormulaMapperService {
       return;
     }
 
+    let imported: AbstractStatement;
     switch (statement.type) {
       case Statement.TYPE:
-        return this.importSimpleStatement(statement as IStatement);
+        imported = this.importSimpleStatement(statement as IStatement);
+        break;
       case SelectionStatement.TYPE:
-        return this.importSelectionStatement(statement as ISelectionStatement);
+        imported = this.importSelectionStatement(statement as ISelectionStatement);
+        break;
       case RepetitionStatement.TYPE:
-        return this.importRepetitionStatement(
-          statement as IRepetitionStatement,
-        );
+        imported = this.importRepetitionStatement(statement as IRepetitionStatement);
+        break;
       case CompositionStatement.TYPE:
-        return this.importCompositionStatement(
-          statement as ICompositionStatement,
-        );
+        imported = this.importCompositionStatement(statement as ICompositionStatement);
+        break;
       case SkipStatement.TYPE:
-        return this.importSkipStatement(statement as ISkipStatement);
+        imported = this.importSkipStatement(statement as ISkipStatement);
+        break;
       case RootStatement.TYPE:
-        return this.importRootStatement(statement as IRootStatement);
+        imported = this.importRootStatement(statement as IRootStatement);
+        break;
+      default:
+        return undefined;
     }
-    return;
+    imported.proofResults = statement.proofResults;
+    imported.isProven = statement.isProven;
+    imported.nodeState = imported.isProven ? "verified" : statement.nodeState ?? "unverified";
+    return imported;
   }
 
   private importSimpleStatement(statement: IStatement): Statement {
@@ -147,7 +158,6 @@ export class CbcFormulaMapperService {
       statement.programStatement,
       statement.position,
     );
-    newStatement.isProven = statement.isProven;
     return newStatement;
   }
 
@@ -159,7 +169,6 @@ export class CbcFormulaMapperService {
       this.importStatement(statement.statement),
       statement.position,
     );
-    newStatement.isProven = statement.isProven;
     return newStatement;
   }
 
@@ -185,7 +194,6 @@ export class CbcFormulaMapperService {
       statement.isPreProven,
       statement.position,
     );
-    newSelectionStatement.isProven = statement.isProven;
     return newSelectionStatement;
   }
 
@@ -205,7 +213,6 @@ export class CbcFormulaMapperService {
       statement.isPostProven,
       statement.position,
     );
-    newRepetitionStatement.isProven = statement.isProven;
     return newRepetitionStatement;
   }
 
@@ -221,7 +228,6 @@ export class CbcFormulaMapperService {
       this.importStatement(statement.secondStatement),
       statement.position,
     );
-    newCompositionStatement.isProven = statement.isProven;
     return newCompositionStatement;
   }
 
@@ -232,7 +238,6 @@ export class CbcFormulaMapperService {
       this.importCondition(statement.postCondition),
       statement.position,
     );
-    newSkipStatement.isProven = statement.isProven;
     return newSkipStatement;
   }
 

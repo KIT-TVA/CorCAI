@@ -7,13 +7,19 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @Serdeable
 public record LLMQueryDto(
         @NotNull @Valid @Size(min = 1, max = 50) List<LLMQueryInput> input,
         @NotBlank String model,
-        @NotNull LLMProvider provider
+        @NotNull LLMProvider provider,
+        DiagramContext diagram
 ) {
+    @Serdeable
+    public record DiagramContext(String projectId, UUID localWorkspace, String path, Map<String, Object> formula) {}
+
     @Serdeable
     public record LLMQueryInput(
             @NotBlank String content,

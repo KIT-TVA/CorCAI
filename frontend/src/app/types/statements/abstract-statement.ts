@@ -5,6 +5,7 @@ import { ICompositionStatement } from "./composition-statement";
 import { IRepetitionStatement } from "./repetition-statement";
 import { ISkipStatement } from "./strong-weak-statement";
 import { ISelectionStatement } from "./selection-statement";
+import { IProofResult } from "../proof-result";
 
 export type IAbstractStatementImpl =
   | IStatement
@@ -40,6 +41,8 @@ export interface IAbstractStatement {
   isProven: boolean;
   nodeState: 'verified' | 'unverified' | 'failed';
   position?: IPosition;
+  /** KeY results of the last verification of this step (sent by the backend, ignored when sent back). */
+  proofResults?: IProofResult[];
 }
 
 /**
@@ -50,6 +53,7 @@ export class AbstractStatement implements IAbstractStatement {
   public readonly id: string;
   public isProven = false;
   public nodeState: 'verified' | 'unverified' | 'failed';
+  public proofResults?: IProofResult[];
     constructor(
     public name: string,
     public type:

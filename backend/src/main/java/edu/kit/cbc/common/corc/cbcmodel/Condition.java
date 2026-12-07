@@ -8,9 +8,11 @@ import edu.kit.cbc.common.corc.parsing.condition.ConditionPrinter;
 import edu.kit.cbc.common.corc.parsing.condition.JMLConditionPrinter;
 import edu.kit.cbc.common.corc.parsing.lexer.Lexer;
 import edu.kit.cbc.common.corc.parsing.lexer.Operator;
+import edu.kit.cbc.common.corc.parsing.parser.ast.BinaryOperationTree;
 import edu.kit.cbc.common.corc.parsing.parser.ast.Tree;
 import edu.kit.cbc.common.corc.parsing.parser.ast.UnaryOperationTree;
 import io.micronaut.serde.annotation.Serdeable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.Data;
@@ -41,6 +43,25 @@ public class Condition {
 
     public String getCondition() {
         return ConditionPrinter.print(this.parsedCondition);
+    }
+
+    /** Compare inherited contracts modulo grouping and spelling of a logical conjunction. */
+    public boolean hasSameConjuncts(Condition other) {
+        List<Tree> left = new ArrayList<>();
+        List<Tree> right = new ArrayList<>();
+        collectConjuncts(parsedCondition, left);
+        collectConjuncts(other.parsedCondition, right);
+        return left.equals(right);
+    }
+
+    private static void collectConjuncts(Tree tree, List<Tree> terms) {
+        if (tree instanceof BinaryOperationTree op
+            && (op.op() == Operator.OperatorType.LOGICAL_AND || op.op() == Operator.OperatorType.ARITH_AND)) {
+            collectConjuncts(op.lhs(), terms);
+            collectConjuncts(op.rhs(), terms);
+        } else {
+            terms.add(tree);
+        }
     }
 
     public Condition rename(List<Renaming> renamings) {

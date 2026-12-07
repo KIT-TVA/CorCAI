@@ -7,7 +7,15 @@ import { ResetVariant } from "../types/ResetVariant";
 export class GlobalSettingsService {
   public conditionsAlwaysOpen: boolean = true;
   public showMiniMap: boolean = false;
-  public isVerifying: boolean = false;
+  private readonly verifying = signal(false);
+
+  get isVerifying(): boolean {
+    return this.verifying();
+  }
+
+  set isVerifying(value: boolean) {
+    this.verifying.set(value);
+  }
   public autosave: boolean = false;
 
   private _resetVariant = signal<ResetVariant>(ResetVariant.ReingoldTilford);

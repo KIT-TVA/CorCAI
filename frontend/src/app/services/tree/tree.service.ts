@@ -216,6 +216,9 @@ export class TreeService {
     }
 
     public refreshNodes(): void {
+        for (const node of this._statementNodes()) {
+            node.verificationState.set(node.statement.nodeState);
+        }
         this._statementNodes.update((old) => [...old]);
     }
 
@@ -402,7 +405,7 @@ export class TreeService {
         const nodes: AbstractStatementNode[] = [];
         for (const child of node.children) {
             if (child) {
-                nodes.push(...this.collectSubtreeNodes(child));
+                nodes.push(child, ...this.collectSubtreeNodes(child));
             }
         }
         return nodes;

@@ -27,20 +27,25 @@ public final class KeYProofGenerator {
         KeYProofBuilder proofBuilder = this.generateBasicProof(parent);
 
         List<JavaVariable> javaVariables = new ArrayList<>(this.proofContext.getCbCFormula().getJavaVariables());
-        javaVariables.add(new JavaVariable("int variant", JavaVariableKind.LOCAL));
+        List<String> declared = javaVariables.stream().map(v -> v.getName().trim().split("\\s+"))
+            .map(parts -> parts[parts.length - 1]).toList();
+        String previous = "orchestratorPreviousVariant";
+        while (declared.contains(previous)) {
+            previous += "Value";
+        }
+        javaVariables.add(new JavaVariable("int " + previous, JavaVariableKind.LOCAL));
         proofBuilder.programVariables(new ArrayList<>(filterProgramVariables(javaVariables)));
 
         proofBuilder.preCondition(Condition.fromListToConditionAnd(List.of(invariant, guard)));
-        proofBuilder.additionalAssignments(new ArrayList<>(List.of(new Assignment("variant", variant.getCondition()))));
-        proofBuilder.additionalAssignments(List.of(new Assignment("variant", variant.getCondition())));
+        proofBuilder.additionalAssignments(new ArrayList<>(List.of(new Assignment(previous, variant.asJML()))));
         proofBuilder.postCondition(
             Condition.fromListToConditionAnd(List.of(
-                Condition.fromString(String.format("(%s) < variant", variant.getCondition())),
+                Condition.fromString(String.format("(%s) < %s", variant.getCondition(), previous)),
                 Condition.fromString(String.format("(%s) >= 0", variant.getCondition()))
                 )
             )
         );
-        proofBuilder.programStatement(parent.getLoopStatement().generateCodeForProof());
+        proofBuilder.programStatement(VariantBody.generate(parent.getLoopStatement(), variant));
 
         return proofBuilder.build();
     }
@@ -53,7 +58,17 @@ public final class KeYProofGenerator {
      * @return the KeY proof generated
      */
     public KeYProof generateImplicationProof(Condition base, Condition implied, AbstractStatement parent) {
+        return implication(base, implied, parent, false);
+    }
+
+    /** Link two refinement contracts in the same state, including their common pre-state. */
+    public KeYProof generateContractLink(Condition base, Condition implied, AbstractStatement parent) {
+        return implication(base, implied, parent, true);
+    }
+
+    private KeYProof implication(Condition base, Condition implied, AbstractStatement parent, boolean contractLink) {
         KeYProofBuilder proofBuilder = this.generateBasicProof(parent);
+        proofBuilder.contractLink(contractLink);
         proofBuilder.statementName(parent.getName() + "_implication");
         proofBuilder.preCondition(base);
         proofBuilder.postCondition(implied);

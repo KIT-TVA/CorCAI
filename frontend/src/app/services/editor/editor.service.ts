@@ -11,6 +11,9 @@ export class EditorService {
 
   private _reload = new Subject<void>()
 
+  public activeDiagramUrn?: string;
+  readonly verifyRequested = new Subject<(message: string) => void>();
+
   private _currentFileName : string = ""
 
   

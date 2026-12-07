@@ -21,6 +21,9 @@ services:
       context: backend
     env_file:
       - docker-compose.env
+    environment:
+      KIT_CHAT_API_KEY: ${KIT_CHAT_API_KEY:-}
+      KIT_ACCESS_TOKEN: ${KIT_ACCESS_TOKEN:-${KIT_CHAT_API_KEY:-}}
     depends_on:
       rustfs:
         condition: service_started

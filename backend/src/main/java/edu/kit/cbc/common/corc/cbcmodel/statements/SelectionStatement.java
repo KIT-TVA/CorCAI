@@ -5,10 +5,8 @@ import edu.kit.cbc.common.corc.parsing.condition.ConditionPrinter;
 import edu.kit.cbc.common.corc.proof.KeYProof;
 import edu.kit.cbc.common.corc.proof.KeYProofGenerator;
 import edu.kit.cbc.common.corc.proof.ProofContext;
+import edu.kit.cbc.common.corc.proof.ProofObligation;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -21,32 +19,16 @@ public class SelectionStatement extends AbstractStatement {
 
     @Override
     public boolean prove(ProofContext proofContext) {
-        /*First Step: Prove that all commands are correct*/
-        Map<AbstractStatement, Boolean> cmdProofs = commands.stream()
-            .collect(Collectors.toMap(
-                stmt -> stmt,
-                stmt -> stmt.prove(proofContext)
-            ));
-
-        if (cmdProofs.containsValue(Boolean.FALSE)) {
-            //Find statement that produces the problem
-            Set<AbstractStatement> failedProofs = cmdProofs.entrySet().stream()
-                .filter(entry -> !entry.getValue())
-                .map(Map.Entry::getKey)
-                .collect(Collectors.toSet());
-
-            proofContext.getLogger().accept(
-                "ERROR: The proof of selection statement \"" + this.getName() + "\" failed, because of the following "
-                    + "commands not being proven: ");
-            failedProofs.forEach(stmt -> System.out.format("-%s%n", stmt.getName()));
-
-            this.setProven(false);
+        this.isProven = false;
+        this.isPreProven = false;
+        if (guards == null || guards.isEmpty() || commands == null || guards.size() != commands.size()) {
+            proofContext.getLogger().accept("Each guard requires a branch in " + getName());
             return false;
         }
-
-        /*Second Step: Prove that the precondition implies one of the guards*/
-        if (this.isPreProven()) {
-            return true;
+        boolean branchesProven = true;
+        for (int i = 0; i < guards.size(); i++) {
+            Condition entry = Condition.fromListToConditionAnd(List.of(getPreCondition(), guards.get(i)));
+            branchesProven &= proveChild(commands.get(i), entry, getPostCondition(), proofContext);
         }
 
         List<Condition> renamedGuards = this.getGuards().stream()
@@ -62,13 +44,13 @@ public class SelectionStatement extends AbstractStatement {
             this
         );
 
-        this.isPreProven = proof.execute();
+        this.isPreProven = recordProofResult(proof.execute(ProofObligation.PRE_IMPLIES_GUARDS));
 
         if (!this.isPreProven) {
             proofContext.getLogger().accept("ERROR: P => G | G | G could not be proven for statement \"" + this.getName() + "\"");
         }
 
-        this.isProven = this.isPreProven;
+        this.isProven = branchesProven && this.isPreProven;
 
         return this.isProven;
     }

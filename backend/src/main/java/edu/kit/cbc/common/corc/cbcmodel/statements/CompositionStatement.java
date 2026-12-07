@@ -19,8 +19,8 @@ public class CompositionStatement extends AbstractStatement {
 
     @Override
     public boolean prove(ProofContext proofContext) {
-        boolean firstProve = firstStatement.prove(proofContext);
-        boolean secondProve = secondStatement.prove(proofContext);
+        boolean firstProve = proveChild(firstStatement, getPreCondition(), intermediateCondition, proofContext);
+        boolean secondProve = proveChild(secondStatement, intermediateCondition, getPostCondition(), proofContext);
 
         if (!firstProve) {
             proofContext.getLogger().accept("ERROR: The statement " + this.getName() + " could not be proven due to it's first "

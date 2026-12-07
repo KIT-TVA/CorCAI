@@ -39,6 +39,10 @@ import { AsyncPipe } from "@angular/common";
 import { AiChatService } from "../../../../services/ai-chat/ai-chat.service";
 import { SimpleStatementNode } from "../../../../types/statements/nodes/simple-statement-node";
 
+import { DialogService } from "@openng/optimus-ui/dynamicdialog";
+import { RepairService } from "../../../../services/agents/repair.service";
+import { RepairPanelComponent } from "../../../repair-panel/repair-panel.component";
+
 export const STATEMENT_BOTTOM_SPACE_PX = 56;
 
 /**
@@ -82,6 +86,9 @@ export class StatementComponent {
   private networkTreeService = inject(NetworkJobService);
   private projectService = inject(ProjectService);
 
+  private dialogService = inject(DialogService);
+  protected repairService = inject(RepairService);
+
   private static readonly EDITOR_CONTAINER_EXPANSION_TRIGGER = 150;
   private static readonly EDITOR_CONTAINER_EXPANSION = 200;
 
@@ -111,6 +118,18 @@ export class StatementComponent {
     this.delete.emit();
   }
 
+  /** Opens the AI repair proposals for this failed step. Non-modal, so the editor stays usable (N13). */
+  public openRepair(): void {
+    this.dialogService.open(RepairPanelComponent, {
+      header: `Repair suggestions for "${this._node.statement.name}"`,
+      modal: false,
+      closable: true,
+      draggable: true,
+      width: "44rem",
+      data: { node: this._node },
+    });
+  }
+
   public onEditableContentChanged(): void {
     this.treeService.markSubtreeUnverified(this._node);
   }
@@ -135,7 +154,7 @@ export class StatementComponent {
   public getStatementSeverity(
     node: AbstractStatementNode,
   ): "success" | "secondary" | "warn" {
-    switch (node.statement.nodeState) {
+    switch (node.verificationState()) {
       case "verified":
         return "success";
       case "failed":

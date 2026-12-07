@@ -21,6 +21,10 @@ public class CbCFormula {
     private List<Condition> globalConditions;
     private List<Renaming> renamings;
 
+    public List<Renaming> getRenamings() {
+        return renamings == null ? List.of() : renamings;
+    }
+
     /*
      * WARNING: Jackson will interpret this value as "proven" because the
      * preprocessor automatically removes the "is"

@@ -408,6 +408,7 @@ export class ProjectService {
 
   public async importProject(rootDir: LocalDirectory, projectname: string) {
     const imported = this.mapper.importProject(rootDir as LocalDirectory);
+    this.storage.resetLocalWorkflowScope();
     this._rootDir = imported;
     this._projectName = projectname;
     this.storage.saveProject(imported, projectname);

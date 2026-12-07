@@ -122,6 +122,7 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
   }
 
   private _urn: string = "";
+  private loadSequence = 0;
 
   /**
    * Input for the urn of the file to edit.
@@ -175,6 +176,8 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
+    this.loadSequence++;
+    this.editorService.activeDiagramUrn = undefined;
     this.saveContentToFile();
     this._viewInit = false;
     this.subscriptions.unsubscribe();
@@ -184,6 +187,8 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
    * Load {@link CBCFormula} in to editor to be edited
    */
   private async loadFileContent() {
+    const sequence = ++this.loadSequence;
+    this.editorService.activeDiagramUrn = undefined;
     // load the diagram of the file into the component
     this.sidemenu.variables.removeAllVariables();
     this.sidemenu.conditions.removeAllConditions();
@@ -193,6 +198,7 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
     newFormula = (await this.projectService.getFileContent(
       this._urn,
     )) as LocalCBCFormula;
+    if (sequence !== this.loadSequence) return;
     if (!newFormula) {
       newFormula = new LocalCBCFormula();
     }
@@ -200,6 +206,7 @@ export class EditorComponent implements AfterViewInit, OnDestroy {
     this.sidemenu.variables.importDiagramVariables();
     this.sidemenu.conditions.importConditions(newFormula.globalConditions);
     this.sidemenu.renaming.importRenaming(newFormula.renamings);
+    this.editorService.activeDiagramUrn = this._urn;
   }
 
   private setupVFlowSync() {

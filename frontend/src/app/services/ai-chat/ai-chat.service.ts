@@ -13,6 +13,10 @@ export interface LLMProviderOption {
 }
 
 export const LLM_PROVIDERS: LLMProviderOption[] = [
+  { label: "KIT KI-Toolbox", provider: "KIT_TOOLBOX", model: "alias.medium-local" },
+  { label: "KIT Mistral (free)", provider: "KIT", model: "kit.mistral-small-4-119b-a8b" },
+  { label: "KIT Claude Sonnet", provider: "KIT", model: "google.claude-sonnet-5.5" },
+  { label: "KIT GPT", provider: "KIT", model: "azure.gpt-5.5" },
   { label: "GPT", provider: "OPENAI", model: "gpt-5.5" },
   { label: "Claude", provider: "ANTHROPIC", model: "claude-opus-4-7" },
   { label: "Grok", provider: "XAI", model: "grok-4.3" },
@@ -35,7 +39,7 @@ export class AiChatService {
 
   private _messages: AiMessage[] = [];
   private _freeId: number = 0;
-  private _selectedProvider: LLMProviderOption = LLM_PROVIDERS[1];
+  private _selectedProvider: LLMProviderOption = LLM_PROVIDERS[0];
   private _awaitingSynthesisResponse = false;
   private _synthesisInProgress = false;
   private _synthesisTarget?: BehaviorSubject<ICondition>;
@@ -131,13 +135,10 @@ export class AiChatService {
     const message = new AiMessage(this._freeId, content, !getAnswer);
     this._freeId += 1;
 
-    let sumOfTokens = 0;
-    for (const _message of this._messages) {
-      sumOfTokens += this.approximateTokens(_message);
-    }
-
-    if (sumOfTokens > AiChatService.APPROX_MAX_TOKENS) {
-      return undefined;
+    // Only ordinary model requests send the accumulated conversation as input.
+    if (getAnswer && !/^\/orchestrator(?:\s|$)/.test(content.trim())) {
+      const historyTokens = this._messages.reduce((total, entry) => total + this.approximateTokens(entry), 0);
+      if (historyTokens > AiChatService.APPROX_MAX_TOKENS) return undefined;
     }
 
     this._messages.push(message);

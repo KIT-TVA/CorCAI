@@ -48,7 +48,7 @@ For more in-depth information on the concepts, visit the [CorC Wiki](https://kit
 
 ### Backend
 - **Framework**: [Micronaut 4.5.1](https://micronaut.io/)
-- **Language**: Java 21
+- **Languages**: Java 21 and Python 3.10+ for the [workflow orchestrator](backend/ORCHESTRATOR.md)
 - **Verification**: [KeY 3.0.0](https://www.key-project.org/)
 - **Database**: MongoDB
 - **Build Tool**: Maven
@@ -88,7 +88,9 @@ The easiest way to get up and running is with Docker Compose. This will spin up 
 
 3.  **Access the application:**
     Open your browser and navigate to `http://localhost:4200`.
-> **Note**: For the AI-Features to work, you'll need to also add your OpenAPI key to the docker-compose.env
+The chat defaults to KIT KI-Toolbox (`alias.medium-local`). Set `KIT_CHAT_API_KEY` in the repository’s local `.env` file for Docker Compose, or export it when starting the backend directly. Other chat providers use their own keys.
+The model menu also includes KIT Mistral, KIT Claude Sonnet and KIT GPT. These use `KIT_ACCESS_TOKEN` when configured and otherwise use `KIT_CHAT_API_KEY`. To repair a failed editor step, click its wrench to review suggestions and KeY pre-checks. To request a workflow repair from chat, use `/orchestrator agent repairer root` (or a child path) and then `/orchestrator status`.
+
 ### Option 2: Manual Development Setup
 
 If you prefer to run services individually for debugging or native performance:

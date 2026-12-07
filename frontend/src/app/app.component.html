@@ -15,6 +15,7 @@
     >
       WebCorC
     </p-button>
+    <p-button label="Workflows" icon="pi pi-list" text severity="contrast" (click)="openWorkflows()" />
   </ng-template>
   <ng-template #center>
     <p-iconfield iconPosition="left">
@@ -42,7 +43,7 @@
       </p-button>
       <p-button
         (click)="verify()"
-        [disabled]="!treeService.rootFormula"
+        [disabled]="!treeService.rootFormula || globalSettingsService.isVerifying"
         [loading]="globalSettingsService.isVerifying"
       >
         <i class="pi pi-check-circle"></i>

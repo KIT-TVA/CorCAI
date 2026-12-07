@@ -1,5 +1,7 @@
 import { Component, OnInit, inject } from "@angular/core";
 
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { EditorService } from "./services/editor/editor.service";
 import { ActivatedRoute, Router, RouterOutlet } from "@angular/router";
 import { MatSidenavModule } from "@angular/material/sidenav";
 import { MatSnackBar } from "@angular/material/snack-bar";
@@ -22,6 +24,7 @@ import { MessageService, ConfirmationService } from "@openng/optimus-ui/api";
 import { InputText } from "@openng/optimus-ui/inputtext";
 import { GlobalSettingsService } from "./services/global-settings.service";
 import { ConfirmDialog } from "@openng/optimus-ui/confirmdialog";
+import { WorkflowsComponent } from "./components/workflows/workflows.component";
 import { PredicateService } from "./services/predicates/predicate.service";
 
 /**
@@ -67,7 +70,9 @@ export class AppComponent implements OnInit {
   /** Inserted by Angular inject() migration for backwards compatibility */
   constructor(...args: unknown[]);
 
-  constructor() {}
+  constructor() {
+    inject(EditorService).verifyRequested.pipe(takeUntilDestroyed()).subscribe(reply => reply(this.verify()));
+  }
 
   public ngOnInit(): void {
     // Download workspace if project id is set
@@ -87,7 +92,9 @@ export class AppComponent implements OnInit {
    * against stale files (e.g. those of a previously loaded example).
    * Sideeffect: When no backend project is connected the user is prompted to create one.
    */
-  public verify(): void {
+  public verify(): string {
+    if (this.globalSettingsService.isVerifying) return "Editor verification is already running. See the editor console for progress.";
+    if (!this.treeService.rootFormula) return "Open a diagram in the editor before verifying.";
     this.treeService.finalizeStatements();
     if (this.projectService.shouldCreateProject) {
       this.confirmationService.confirm({
@@ -110,9 +117,10 @@ export class AppComponent implements OnInit {
         },
         reject: () => this.startVerification(),
       });
-    } else {
-      this.saveAndVerify();
+      return "Choose whether to save the project in the Verify dialog. Saving includes the project’s predicate definitions.";
     }
+    this.saveAndVerify();
+    return "Verification requested. Follow progress and the final result in the editor console.";
   }
 
   /**
@@ -148,6 +156,15 @@ export class AppComponent implements OnInit {
       this.projectService.projectId,
       this.treeService.urn,
     );
+  }
+
+  public openWorkflows(): void {
+    this.dialogService.open(WorkflowsComponent, {
+      header: "Workflows",
+      modal: true,
+      closable: true,
+      width: "min(36rem, 94vw)",
+    });
   }
 
   private openNewProjectDialog() {

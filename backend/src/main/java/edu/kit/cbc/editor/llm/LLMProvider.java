@@ -4,5 +4,5 @@ import io.micronaut.serde.annotation.Serdeable;
 
 @Serdeable
 public enum LLMProvider {
-    OPENAI, ANTHROPIC, XAI, GOOGLE
+    OPENAI, ANTHROPIC, XAI, GOOGLE, KIT, KIT_TOOLBOX
 }

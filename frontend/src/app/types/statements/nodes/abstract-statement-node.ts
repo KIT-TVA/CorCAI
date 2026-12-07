@@ -1,3 +1,4 @@
+import { signal, WritableSignal } from "@angular/core";
 import { BehaviorSubject } from "rxjs";
 import { ICondition } from "../../condition/condition";
 import { IAbstractStatement, StatementType } from "../abstract-statement";
@@ -5,6 +6,7 @@ import { IPosition } from "../../position";
 
 export class AbstractStatementNode {
   public statement: IAbstractStatement;
+  public readonly verificationState: WritableSignal<IAbstractStatement["nodeState"]>;
   public parent: AbstractStatementNode | undefined;
   public children: (AbstractStatementNode | undefined)[] = [];
   public precondition: BehaviorSubject<ICondition>;
@@ -29,6 +31,7 @@ export class AbstractStatementNode {
     parent: AbstractStatementNode | undefined,
   ) {
     this.statement = statement;
+    this.verificationState = signal(statement.isProven ? "verified" : statement.nodeState ?? "unverified");
     this.parent = parent;
     this.precondition = new BehaviorSubject<ICondition>(statement.preCondition);
     this.postcondition = new BehaviorSubject<ICondition>(

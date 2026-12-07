@@ -6,8 +6,9 @@ import {
 import { Injectable, inject } from "@angular/core";
 import { ICBCFormula, LocalCBCFormula } from "../../../types/CBCFormula";
 import { environment } from "../../../../environments/environment";
-import { catchError, map, Observable, of } from "rxjs";
+import { catchError, first, finalize, map, Observable, of, switchMap, tap } from "rxjs";
 import { VerificationService } from "../verification/verification.service";
+import { ConsoleLogGroup } from "../../console/log";
 import { ConsoleService } from "../../console/console.service";
 import { ProjectService } from "../../project/project.service";
 import { CbcFormulaMapperService } from "../../project/mapper/cbc-formula-mapper.service";
@@ -42,6 +43,26 @@ export class NetworkJobService {
 
   constructor() {}
 
+  private verificationResult(
+    uuid: string,
+    apply: (group: ConsoleLogGroup, formula: LocalCBCFormula) => Promise<void>,
+  ) {
+    const group = this.verificationService.beginVerificationLog();
+    const ws = new WebSocketService(environment.apiUrl + NetworkJobService.verifyWebSocketPath + uuid);
+    return ws.messages$.pipe(
+      tap(message => this.verificationService.verifyInfo(group, message)),
+      first(message => message === "verification complete"),
+      finalize(() => ws.disconnect()),
+      switchMap(() => this.http.get<ICBCFormula>(environment.apiUrl + NetworkJobService.verifyResultPath + uuid)),
+      tap(result => this.verificationService.reportProofResults(group, result)),
+      switchMap(result => apply(group, this.mapper.importFormula(result))),
+      catchError(error => {
+        this.consoleService.setGroupStatus(group, "FAIL");
+        throw error;
+      }),
+    );
+  }
+
   /**
    * Verify the given arguments via the backend with key
    * @param root The root refinement to verify
@@ -71,38 +92,22 @@ export class NetworkJobService {
         },
       )
       .pipe(
-        catchError((error: HttpErrorResponse): Observable<string> => {
-          console.log(error);
-          this.consoleService.addErrorResponse(
-            error,
-            `Verification failed: ${error.error._embedded.errors[0].message}`,
-          );
+        switchMap(uuid => this.verificationResult(uuid, (group, formula) =>
+          this.verificationService.next(group, formula, urn))),
+        tap(() => this.projectService.downloadWorkspace()),
+        finalize(() => {
+          this.consoleService.finishLoading();
           this.verificationService.abort(urn);
-          return of();
         }),
       )
-      .subscribe((uuid: string) => {
-        const ws = new WebSocketService(
-          environment.apiUrl + NetworkJobService.verifyWebSocketPath + uuid,
-        );
-        const consoleGroup = this.verificationService.beginVerificationLog();
-        ws.messages$.subscribe((msg: string) => {
-          if (msg === "verification complete") {
-            ws.disconnect();
-            this.http
-              .get<ICBCFormula>(
-                environment.apiUrl + NetworkJobService.verifyResultPath + uuid,
-              )
-              .pipe(map((formula) => this.mapper.importFormula(formula)))
-              .subscribe((formula: LocalCBCFormula) => {
-                this.verificationService.next(consoleGroup, formula, urn);
-                this.projectService.downloadWorkspace();
-              });
+      .subscribe({
+        error: error => {
+          if (error instanceof HttpErrorResponse) {
+            this.consoleService.addErrorResponse(error, "Diagram verification failed");
+          } else {
+            this.consoleService.addStringError("Could not complete the verification job.", "Diagram verification");
           }
-          this.verificationService.verifyInfo(consoleGroup, msg);
-
-          //TODO: consoleService needs an endpoint for non-errors
-        });
+        },
       });
   }
 
@@ -139,58 +144,24 @@ export class NetworkJobService {
         },
       )
       .pipe(
-        catchError((error: HttpErrorResponse): Observable<string> => {
-          // Handle 500 and other errors
-          console.log(error);
-          if (error.status === 500 || error.status >= 400) {
-            // Mark statement as unverified
-            statementNode.statement.isProven = false;
-            statementNode.statement.nodeState = "failed";
-            console.log("Check for root fail " + statementNode.statement.name);
-            this.treeService.refreshNodes();
-            this.consoleService.addErrorResponse(
-              error,
-              `Verification failed for statement "${statementNode.statement.name}": ${error.error._embedded.errors[0].message}`,
-            );
-            onComplete();
-            return of();
-          }
-          this.consoleService.addErrorResponse(
-            error,
-            `Verification failed for statement "${statementNode.statement.name}": ${error.error._embedded.errors[0].message}`,
-          );
-          onComplete();
-          return of();
-        }),
+        switchMap(uuid => this.verificationResult(uuid, (group, verified) =>
+          this.verificationService.nextStatement(group, verified, statementNode))),
+        finalize(onComplete),
       )
-      .subscribe((uuid: string) => {
-        if (!uuid) {
-          // Empty UUID means error was handled in catchError
-          return;
-        }
-        const ws = new WebSocketService(
-          environment.apiUrl + NetworkJobService.verifyWebSocketPath + uuid,
-        );
-        const consoleGroup = this.verificationService.beginVerificationLog();
-        ws.messages$.subscribe((msg: string) => {
-          if (msg === "verification complete") {
-            ws.disconnect();
-            this.http
-              .get<ICBCFormula>(
-                environment.apiUrl + NetworkJobService.verifyResultPath + uuid,
-              )
-              .pipe(map((formula) => this.mapper.importFormula(formula)))
-              .subscribe((formula: LocalCBCFormula) => {
-                this.verificationService.nextStatement(
-                  consoleGroup,
-                  formula,
-                  statementNode,
-                );
-                onComplete();
-              });
+      .subscribe({
+        error: error => {
+          statementNode.statement.isProven = false;
+          statementNode.statement.nodeState = "failed";
+          statementNode.statement.proofResults = [];
+          this.treeService.refreshNodes();
+          this.consoleService.finishLoading();
+          const action = `Verification failed for statement "${statementNode.statement.name}"`;
+          if (error instanceof HttpErrorResponse) {
+            this.consoleService.addErrorResponse(error, action);
+          } else {
+            this.consoleService.addStringError("Could not complete the verification job.", action);
           }
-          this.verificationService.verifyInfo(consoleGroup, msg);
-        });
+        },
       });
   }
 

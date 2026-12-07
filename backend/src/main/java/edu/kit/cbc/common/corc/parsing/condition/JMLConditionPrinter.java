@@ -1,5 +1,7 @@
 package edu.kit.cbc.common.corc.parsing.condition;
 
+import edu.kit.cbc.common.corc.parsing.condition.ast.ExistsTree;
+import edu.kit.cbc.common.corc.parsing.condition.ast.ForAllTree;
 import edu.kit.cbc.common.corc.parsing.lexer.Operator;
 import edu.kit.cbc.common.corc.parsing.parser.ast.Tree;
 import java.util.Map;
@@ -24,7 +26,19 @@ public class JMLConditionPrinter extends AbstractConditionPrinter {
     }
 
     @Override
+    protected void printTree(Tree tree) {
+        if (tree instanceof ForAllTree || tree instanceof ExistsTree) {
+            print("(");
+            super.printTree(tree);
+            print(")");
+        } else {
+            super.printTree(tree);
+        }
+    }
+
+    @Override
     protected void printBinaryOperation(Tree lhs, Tree rhs, Operator.OperatorType type) {
+        print("(");
         printTree(lhs);
         space();
         if (REPLACE.containsKey(type)) {
@@ -34,6 +48,12 @@ public class JMLConditionPrinter extends AbstractConditionPrinter {
         }
         space();
         printTree(rhs);
+        print(")");
+    }
+
+    @Override
+    protected void printOld(String variable) {
+        print(variable + "_oldVal");
     }
 
     @Override

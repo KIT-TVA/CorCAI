@@ -39,6 +39,11 @@ public final class ConditionPrinter extends AbstractConditionPrinter {
     }
 
     @Override
+    protected void printOld(String variable) {
+        print("\\old(" + variable + ")");
+    }
+
+    @Override
     protected void printLength(String variable) {
         print(variable);
         print(".");

@@ -1,0 +1,136 @@
+<div class="repair-panel">
+  @switch (phase()) {
+    @case ("loading") {
+      <div class="flex items-center gap-4 py-4">
+        <p-progress-spinner strokeWidth="6" class="spinner" />
+        <div>
+          <div>Asking the Repairer (AI) and checking its proposals with KeY…</div>
+          <small class="muted">
+            {{ elapsedSeconds() }} s · model: {{ modelLabel }} · this can take up to a minute
+          </small>
+        </div>
+      </div>
+      <div class="actions">
+        <p-button label="Cancel" severity="secondary" text (click)="cancel()" />
+      </div>
+    }
+
+    @case ("error") {
+      <p-message severity="error" icon="pi pi-exclamation-triangle">{{ errorText() }}</p-message>
+      <div class="actions">
+        <p-button label="Close" severity="secondary" text (click)="close()" />
+        <p-button label="Try again" icon="pi pi-refresh" (click)="askRepairer()" />
+      </div>
+    }
+
+    @case ("proposals") {
+      <p class="ai-disclaimer">
+        <i class="pi pi-sparkles"></i>
+        AI suggestions from {{ modelLabel }}. They change nothing until you accept one.
+        Only KeY can show that a step is correct.
+      </p>
+
+      @if (notice()) {
+        <p-message severity="warn" icon="pi pi-info-circle">{{ notice() }}</p-message>
+      }
+
+      @for (view of proposals(); track view.proposal; let i = $index) {
+        <div class="proposal">
+          <div class="proposal-header">
+            <span class="font-semibold">#{{ i + 1 }} · {{ fieldLabel(view.proposal) }}</span>
+            <p-tag
+              [value]="keyBadge(view.proposal).label"
+              [severity]="keyBadge(view.proposal).severity"
+              [icon]="keyBadge(view.proposal).icon"
+            />
+          </div>
+
+          @if (view.editing) {
+            <textarea
+              pTextarea
+              class="edit-box"
+              rows="2"
+              [(ngModel)]="view.editedValue"
+            ></textarea>
+            <small class="muted">Your edited version is checked by KeY after you accept it.</small>
+          } @else {
+            <div class="diff">
+              <div class="diff-old"><span class="diff-sign">−</span>{{ view.proposal.oldValue || "(empty)" }}</div>
+              <div class="diff-new"><span class="diff-sign">+</span>{{ view.proposal.newValue }}</div>
+            </div>
+          }
+
+          <div class="ai-reason">
+            <span class="ai-label"><i class="pi pi-sparkles"></i> AI</span>
+            {{ view.proposal.reason }}
+          </div>
+
+          @if (view.proposal.keyPreCheck; as check) {
+            <div class="key-note" [class.key-note--failed]="check.status === 'FAILED'">
+              <span class="key-label"><i class="pi pi-lock"></i> KeY</span>
+              {{ check.note }}
+              @for (unproven of unprovenCases(view.proposal); track $index) {
+                <div class="unproven">{{ unproven }}</div>
+              }
+            </div>
+          }
+
+          <div class="actions">
+            <p-button label="Reject" icon="pi pi-times" severity="secondary" text (click)="reject(view)" />
+            <p-button
+              [label]="view.editing ? 'Cancel edit' : 'Edit'"
+              icon="pi pi-pencil"
+              severity="secondary"
+              outlined
+              (click)="toggleEdit(view)"
+            />
+            <p-button
+              [label]="view.editing ? 'Accept edited' : 'Accept'"
+              icon="pi pi-check"
+              (click)="accept(view)"
+            />
+          </div>
+        </div>
+      } @empty {
+        <p class="muted">No proposals left.</p>
+      }
+
+      @if (rejected().length > 0) {
+        <details class="rejected">
+          <summary>{{ rejected().length }} AI suggestion(s) were discarded by WebCorC's checks</summary>
+          <ul>
+            @for (item of rejected(); track $index) {
+              <li>
+                @if (item.newValue) {
+                  <code>{{ item.newValue }}</code> –
+                }
+                {{ item.reason }}
+              </li>
+            }
+          </ul>
+        </details>
+      }
+
+      <div class="actions">
+        <p-button label="Close" severity="secondary" text (click)="close()" />
+        <p-button label="Ask again" icon="pi pi-refresh" outlined (click)="askRepairer()" />
+      </div>
+    }
+
+    @case ("verifying") {
+      <div class="flex items-center gap-4 py-4">
+        <p-progress-spinner strokeWidth="6" class="spinner" />
+        <div>Applied. KeY is verifying the step now…</div>
+      </div>
+    }
+
+    @case ("done") {
+      <p-message severity="info" icon="pi pi-check">
+        The change was applied and KeY has finished. See the step's badge and the console for the result.
+      </p-message>
+      <div class="actions">
+        <p-button label="Close" (click)="close()" />
+      </div>
+    }
+  }
+</div>

@@ -26,6 +26,18 @@ export class ProjectStorageService {
 
   constructor() {}
 
+  public getLocalWorkflowScope(): string {
+    const existing = sessionStorage.getItem("workflowScope");
+    if (existing) return existing;
+    const scope = crypto.randomUUID();
+    sessionStorage.setItem("workflowScope", scope);
+    return scope;
+  }
+
+  public resetLocalWorkflowScope(): void {
+    sessionStorage.removeItem("workflowScope");
+  }
+
   /**
    * Set the project id in the session storage
    * @param id

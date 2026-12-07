@@ -1,4 +1,4 @@
-
+import { CBCFormula } from "../../types/CBCFormula";
 
 type messageRoles = "developer" | "user" | "assistant"
 
@@ -48,7 +48,7 @@ export interface LLMMessage {
 /**
  * Available LLM provider identifiers matching the backend enum.
  */
-export type LLMProviderType = "OPENAI" | "ANTHROPIC" | "XAI" | "GOOGLE"
+export type LLMProviderType = "OPENAI" | "ANTHROPIC" | "XAI" | "GOOGLE" | "KIT_TOOLBOX" | "KIT"
 
 /**
  * Request body sent to the backend /editor/askquestion endpoint.
@@ -57,11 +57,19 @@ export interface LLMRequest {
     model : string
     provider : LLMProviderType
     input : LLMMessage[]
+    diagram?: { projectId?: string; localWorkspace?: string; path: string; formula: CBCFormula }
 }
 
 /**
  * Simplified response from the backend (provider-agnostic).
  */
+export interface WorkflowVerificationRef {
+    workflowId: string
+    version: number
+    operationId: string
+}
+
 export interface LLMResponse {
     text : string
+    verification?: WorkflowVerificationRef
 }
