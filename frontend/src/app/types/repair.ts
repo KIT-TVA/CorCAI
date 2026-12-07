@@ -21,7 +21,7 @@ export type RepairStatementType =
   | "REPETITION"
   | "SKIP";
 
-export interface RepairRequest {
+export interface StepRequest {
   provider: LLMProviderType;
   model: string;
   statementName: string;
@@ -37,6 +37,8 @@ export interface RepairRequest {
   javaVariables: IJavaVariable[];
   globalConditions: string[];
   proofResults: IProofResult[];
+  /** Optional Diagnoser result that the Repairer uses to target its proposals. */
+  diagnosis?: string;
 }
 
 /** KeY's verdict on a proposal before approval. A real KeY result, not AI output. */

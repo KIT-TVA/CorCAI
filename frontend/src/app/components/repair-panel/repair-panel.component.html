@@ -30,6 +30,12 @@
         Only KeY can show that a step is correct.
       </p>
 
+      @if (diagnosis) {
+        <p class="muted based-on">
+          <i class="pi pi-search"></i> Based on the diagnosis: {{ diagnosis.summary }}
+        </p>
+      }
+
       @if (notice()) {
         <p-message severity="warn" icon="pi pi-info-circle">{{ notice() }}</p-message>
       }

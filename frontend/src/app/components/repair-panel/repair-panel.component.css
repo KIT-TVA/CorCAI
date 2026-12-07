@@ -113,3 +113,21 @@
   cursor: pointer;
   color: var(--p-text-muted-color);
 }
+
+.based-on {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+/* Diagnosis card (shares this stylesheet) */
+.diagnosis-row {
+  font-size: 0.9rem;
+}
+
+.example {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--p-content-hover-background);
+}

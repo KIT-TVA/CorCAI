@@ -20,6 +20,8 @@ import {
   RepairProposal,
 } from "../../types/repair";
 import { formatOpenGoal } from "../../types/proof-result";
+import { Diagnosis, diagnosisAsText } from "../../types/diagnosis";
+import { agentErrorMessage } from "../../services/agents/agent-error";
 
 type Phase = "loading" | "proposals" | "error" | "verifying" | "done";
 
@@ -54,7 +56,13 @@ const KEY_BADGES: Record<
 export class RepairPanelComponent implements OnInit, OnDestroy {
   private readonly repairService = inject(RepairService);
   private readonly ref = inject(DynamicDialogRef);
-  private readonly node: AbstractStatementNode = inject(DynamicDialogConfig).data.node;
+  private readonly data = inject(DynamicDialogConfig).data as {
+    node: AbstractStatementNode;
+    diagnosis?: Diagnosis;
+  };
+  private readonly node: AbstractStatementNode = this.data.node;
+  /** Diagnosis this repair is based on (Diagnose → Repair), if any. */
+  protected readonly diagnosis: Diagnosis | undefined = this.data.diagnosis;
 
   protected readonly phase = signal<Phase>("loading");
   protected readonly proposals = signal<ProposalView[]>([]);
@@ -80,7 +88,8 @@ export class RepairPanelComponent implements OnInit, OnDestroy {
     this.phase.set("loading");
     this.notice.set(null);
     this.startTimer();
-    this.request = this.repairService.requestRepair(this.node).subscribe({
+    const diagnosisText = this.diagnosis ? diagnosisAsText(this.diagnosis) : undefined;
+    this.request = this.repairService.requestRepair(this.node, diagnosisText).subscribe({
       next: (response) => {
         this.stopTimer();
         this.proposals.set(
@@ -96,7 +105,7 @@ export class RepairPanelComponent implements OnInit, OnDestroy {
       },
       error: (error: HttpErrorResponse) => {
         this.stopTimer();
-        this.errorText.set(errorMessage(error));
+        this.errorText.set(agentErrorMessage(error, "Repairer"));
         this.phase.set("error");
       },
     });
@@ -170,18 +179,4 @@ export class RepairPanelComponent implements OnInit, OnDestroy {
       this.timer = undefined;
     }
   }
-}
-
-/** Short, user-facing error text; never raw provider errors (N12). */
-function errorMessage(error: HttpErrorResponse): string {
-  if (error.status === 429) {
-    return "Too many AI requests. Please wait a minute and try again.";
-  }
-  if (error.status === 0) {
-    return "The WebCorC server cannot be reached. Your diagram is unchanged.";
-  }
-  const message = error.error?.message;
-  return typeof message === "string" && message
-    ? message
-    : "The Repairer is currently unavailable. Your diagram is unchanged.";
 }

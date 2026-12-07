@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import edu.kit.cbc.agents.StepRequest;
 import edu.kit.cbc.common.corc.cbcmodel.JavaVariable;
 import edu.kit.cbc.common.corc.cbcmodel.JavaVariableKind;
 import edu.kit.cbc.common.corc.cbcmodel.StatementType;
@@ -18,21 +19,21 @@ class RepairProposalValidatorTest {
     private final RepairProposalValidator validator = new RepairProposalValidator();
 
     /** The failing example: pre i >= 0, j = i + 1;, post j > 2. */
-    private static RepairRequest assignment() {
-        return new RepairRequest(LLMProvider.KIT, "model", "Assignment", StatementType.STATEMENT,
+    private static StepRequest assignment() {
+        return new StepRequest(LLMProvider.KIT, "model", "Assignment", StatementType.STATEMENT,
             "i >= 0", "j > 2", "j = i + 1;", null, null, null, null, null,
             List.of(new JavaVariable("int i", JavaVariableKind.LOCAL), new JavaVariable("int j", JavaVariableKind.LOCAL)),
             List.of(),
-            List.of(ProofResult.failed(ProofObligation.STATEMENT_CORRECTNESS, List.of("i <= 1, i >= 0, wellFormed(heap) ==>"), 1)));
+            List.of(ProofResult.failed(ProofObligation.STATEMENT_CORRECTNESS, List.of("i <= 1, i >= 0, wellFormed(heap) ==>"), 1)), null);
     }
 
-    private static RepairRequest loop() {
-        return new RepairRequest(LLMProvider.KIT, "model", "Loop", StatementType.REPETITION,
+    private static StepRequest loop() {
+        return new StepRequest(LLMProvider.KIT, "model", "Loop", StatementType.REPETITION,
             "n >= 0 && i == 0 && s == 0", "s == n * (n + 1) / 2", null, null, null,
             "i < n", "s == i * (i + 1) / 2", "n - i",
             List.of(new JavaVariable("int i", JavaVariableKind.LOCAL), new JavaVariable("int n", JavaVariableKind.LOCAL),
                 new JavaVariable("int s", JavaVariableKind.LOCAL)),
-            List.of(), List.of());
+            List.of(), List.of(), null);
     }
 
     @Test

@@ -1,6 +1,6 @@
 package edu.kit.cbc.agents;
 
-import edu.kit.cbc.agents.repairer.RepairRequest;
+import edu.kit.cbc.agents.diagnoser.DiagnoserAgent;
 import edu.kit.cbc.agents.repairer.RepairerAgent;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
@@ -15,6 +15,7 @@ import io.micronaut.scheduling.annotation.ExecuteOn;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 /**
@@ -30,13 +31,28 @@ public class AgentController {
     private static final String UNSUPPORTED_PROVIDER = "The selected AI provider is not supported.";
 
     private final RepairerAgent repairer;
+    private final DiagnoserAgent diagnoser;
 
-    public AgentController(RepairerAgent repairer) {
+    public AgentController(RepairerAgent repairer, DiagnoserAgent diagnoser) {
         this.repairer = repairer;
+        this.diagnoser = diagnoser;
     }
 
     /**
-     * Suggests repairs for one failed refinement step.
+     * Explains why one refinement step failed (F011).
+     *
+     * @param request the failed step and its KeY results
+     * @return the diagnosis, or a short error message
+     */
+    @Post(uri = "/diagnose")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    public HttpResponse<?> diagnose(@Body @Valid StepRequest request) {
+        return run("Diagnoser", () -> diagnoser.diagnose(request));
+    }
+
+    /**
+     * Suggests repairs for one failed refinement step (F012).
      *
      * @param request the failed step and its KeY results
      * @return validated repair proposals, or a short error message
@@ -44,14 +60,18 @@ public class AgentController {
     @Post(uri = "/repair")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    public HttpResponse<?> repair(@Body @Valid RepairRequest request) {
+    public HttpResponse<?> repair(@Body @Valid StepRequest request) {
+        return run("Repairer", () -> repairer.repair(request));
+    }
+
+    private static HttpResponse<?> run(String agentName, Supplier<Object> agent) {
         try {
-            return HttpResponse.ok(repairer.repair(request));
+            return HttpResponse.ok(agent.get());
         } catch (IllegalArgumentException e) {
             return HttpResponse.badRequest(error(UNSUPPORTED_PROVIDER));
         } catch (RuntimeException e) {
             // Raw provider errors stay in the server log and are not forwarded to the client (N12).
-            LOGGER.warning("Repairer failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            LOGGER.warning(agentName + " failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
             return HttpResponse.status(HttpStatus.SERVICE_UNAVAILABLE).body(error(AI_UNAVAILABLE));
         }
     }

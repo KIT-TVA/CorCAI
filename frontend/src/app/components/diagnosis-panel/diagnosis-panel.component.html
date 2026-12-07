@@ -1,0 +1,97 @@
+<div class="repair-panel">
+  @if (keyFacts.length > 0) {
+    <div class="key-note key-note--failed">
+      <span class="key-label"><i class="pi pi-lock"></i> KeY</span>
+      @for (fact of keyFacts; track $index) {
+        <div>{{ fact.check }}</div>
+        @for (unproven of fact.unproven; track $index) {
+          <div class="unproven">{{ unproven }}</div>
+        }
+      }
+    </div>
+  }
+
+  @switch (phase()) {
+    @case ("loading") {
+      <div class="flex items-center gap-4 py-4">
+        <p-progress-spinner strokeWidth="6" class="spinner" />
+        <div>
+          <div>Asking the Diagnoser (AI) why this step failed…</div>
+          <small class="muted">{{ elapsedSeconds() }} s · model: {{ modelLabel }}</small>
+        </div>
+      </div>
+      <div class="actions">
+        <p-button label="Cancel" severity="secondary" text (click)="cancel()" />
+      </div>
+    }
+
+    @case ("error") {
+      <p-message severity="error" icon="pi pi-exclamation-triangle">{{ errorText() }}</p-message>
+      <div class="actions">
+        <p-button label="Close" severity="secondary" text (click)="close()" />
+        <p-button label="Try again" icon="pi pi-refresh" (click)="askDiagnoser()" />
+      </div>
+    }
+
+    @case ("result") {
+      @if (message()) {
+        <p-message severity="info" icon="pi pi-info-circle">{{ message() }}</p-message>
+      }
+
+      @if (diagnosis(); as d) {
+        <div class="proposal">
+          <div class="proposal-header">
+            @if (aiGenerated()) {
+              <span class="ai-label"><i class="pi pi-sparkles"></i> AI diagnosis · {{ modelLabel }}</span>
+            } @else {
+              <span class="key-label"><i class="pi pi-lock"></i> From KeY's result (no AI)</span>
+            }
+            <p-tag [value]="categoryBadge(d).label" [severity]="categoryBadge(d).severity" />
+          </div>
+
+          <div class="font-semibold">{{ d.summary }}</div>
+
+          <div class="diagnosis-row">
+            <span class="muted">Most likely wrong:</span> {{ culpritLabel(d) }}
+            @if (aiGenerated()) {
+              <span class="muted"> · confidence: {{ d.confidence.toLowerCase() }}</span>
+            }
+          </div>
+
+          <div [class]="aiGenerated() ? 'ai-reason' : 'key-note'">{{ d.explanation }}</div>
+
+          @if (d.example) {
+            <div>
+              <div class="muted">Example</div>
+              <div class="example">{{ d.example }}</div>
+            </div>
+          }
+
+          @if (d.nextStep) {
+            <div class="diagnosis-row"><span class="muted">What you can do:</span> {{ d.nextStep }}</div>
+          }
+
+          @if (aiGenerated()) {
+            <small class="muted">
+              This explanation is AI-generated and may contain mistakes. KeY's result above is the reliable fact.
+            </small>
+          }
+        </div>
+
+        <div class="actions">
+          <p-button label="Close" severity="secondary" text (click)="close()" />
+          @if (aiGenerated()) {
+            <p-button label="Ask again" icon="pi pi-refresh" outlined (click)="askDiagnoser()" />
+          }
+          @if (canSuggestRepair(d)) {
+            <p-button label="Suggest a repair" icon="pi pi-wrench" (click)="suggestRepair(d)" />
+          }
+        </div>
+      } @else {
+        <div class="actions">
+          <p-button label="Close" (click)="close()" />
+        </div>
+      }
+    }
+  }
+</div>

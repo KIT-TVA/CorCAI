@@ -1,5 +1,6 @@
 package edu.kit.cbc.agents.repairer;
 
+import edu.kit.cbc.agents.StepRequest;
 import edu.kit.cbc.editor.llm.LLMClientRegistry;
 import edu.kit.cbc.editor.llm.LLMQueryDto;
 import edu.kit.cbc.editor.llm.LLMResponse;
@@ -40,7 +41,7 @@ public class RepairerAgent {
      * @param request the failed step
      * @return validated proposals and rejected ones with reasons
      */
-    public RepairResponse repair(RepairRequest request) {
+    public RepairResponse repair(StepRequest request) {
         List<RepairableField> allowed = RepairableField.allowedFor(request.statementType());
         if (allowed.isEmpty()) {
             return new RepairResponse(request.statementName(), List.of(), List.of(), NOTHING_TO_REPAIR, true);

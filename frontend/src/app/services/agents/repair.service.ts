@@ -6,7 +6,7 @@ import { ICondition } from "../../types/condition/condition";
 import {
   RepairableField,
   RepairProposal,
-  RepairRequest,
+  StepRequest,
   RepairResponse,
   RepairStatementType,
 } from "../../types/repair";
@@ -15,7 +15,7 @@ import { CompositionStatementNode } from "../../types/statements/nodes/compositi
 import { RepetitionStatementNode } from "../../types/statements/nodes/repetition-statement-node";
 import { SelectionStatementNode } from "../../types/statements/nodes/selection-statement-node";
 import { SimpleStatementNode } from "../../types/statements/nodes/simple-statement-node";
-import { AiChatService } from "../ai-chat/ai-chat.service";
+import { LLM_PROVIDERS, LLMProviderOption } from "../ai-chat/ai-chat.service";
 import { ProjectService } from "../project/project.service";
 import { NetworkJobService } from "../tree/network/network-job.service";
 import { TreeService } from "../tree/tree.service";
@@ -30,6 +30,11 @@ const REPAIRABLE_TYPES: RepairStatementType[] = [
 
 export type ApplyResult = "applied" | "changed-meanwhile" | "unknown-field";
 
+/** Default model of the agents: KIT Claude Sonnet (falls back to the first model if the list changes). */
+export const AGENT_DEFAULT_PROVIDER: LLMProviderOption =
+  LLM_PROVIDERS.find((p) => p.provider === "KIT" && p.model.includes("claude")) ??
+  LLM_PROVIDERS[0];
+
 /**
  * Connects a refinement step in the editor with the Repairer agent.
  * Proposals are only applied after the user accepted them (F02, F03).
@@ -40,11 +45,16 @@ export type ApplyResult = "applied" | "changed-meanwhile" | "unknown-field";
 export class RepairService {
   private readonly http = inject(HttpClient);
   private readonly treeService = inject(TreeService);
-  private readonly aiChatService = inject(AiChatService);
   private readonly networkJobService = inject(NetworkJobService);
   private readonly projectService = inject(ProjectService);
 
   private static readonly repairPath = "/agents/repair";
+
+  /**
+   * Model used by the agents (Diagnoser, Repairer). Independent of the AI chat's model:
+   * small models gave wrong diagnoses in tests, so the agents default to KIT Claude Sonnet.
+   */
+  public agentProvider: LLMProviderOption = AGENT_DEFAULT_PROVIDER;
 
   /** A failed step of a supported type can be repaired. */
   public canRepair(node: AbstractStatementNode): boolean {
@@ -54,22 +64,33 @@ export class RepairService {
     );
   }
 
-  /** Label of the AI model that will be asked (the one selected in the AI chat). */
+  /** Label of the AI model the agents ask. */
   public get modelLabel(): string {
-    return this.aiChatService.selectedProvider.label;
+    return this.agentProvider.label;
   }
 
-  public requestRepair(node: AbstractStatementNode): Observable<RepairResponse> {
+  /**
+   * Asks the Repairer for proposals.
+   * @param diagnosis optional Diagnoser result, so the proposals target the diagnosed problem
+   */
+  public requestRepair(
+    node: AbstractStatementNode,
+    diagnosis?: string,
+  ): Observable<RepairResponse> {
+    const request = this.buildRequest(node);
+    if (diagnosis) {
+      request.diagnosis = diagnosis;
+    }
     return this.http.post<RepairResponse>(
       environment.apiUrl + RepairService.repairPath,
-      this.buildRequest(node),
+      request,
     );
   }
 
-  /** Collects everything the Repairer needs about one step from the editor. */
-  public buildRequest(node: AbstractStatementNode): RepairRequest {
-    const provider = this.aiChatService.selectedProvider;
-    const request: RepairRequest = {
+  /** Collects everything an agent needs about one step from the editor. */
+  public buildRequest(node: AbstractStatementNode): StepRequest {
+    const provider = this.agentProvider;
+    const request: StepRequest = {
       provider: provider.provider,
       model: provider.model,
       statementName: node.statement.name,

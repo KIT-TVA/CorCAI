@@ -49,6 +49,17 @@
                         {{ _node.statement.nodeState}}
                     </span>
                 </button>
+                @if (diagnosisService.canDiagnose(_node)) {
+                    <p-button
+                            text
+                            icon="pi pi-search"
+                            severity="help"
+                            class="cursor-pointer"
+                            title="Why did this fail? (AI diagnosis)"
+                            (click)="openDiagnosis()"
+                    >
+                    </p-button>
+                }
                 @if (repairService.canRepair(_node)) {
                     <p-button
                             text

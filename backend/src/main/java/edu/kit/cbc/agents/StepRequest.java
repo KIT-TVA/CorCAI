@@ -1,5 +1,6 @@
-package edu.kit.cbc.agents.repairer;
+package edu.kit.cbc.agents;
 
+import edu.kit.cbc.agents.repairer.RepairableField;
 import edu.kit.cbc.common.corc.cbcmodel.JavaVariable;
 import edu.kit.cbc.common.corc.cbcmodel.StatementType;
 import edu.kit.cbc.common.corc.proof.ProofResult;
@@ -11,7 +12,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * Input of the Repairer: one failed refinement step, the declared variables and KeY's results for it.
+ * Input of the agents (Diagnoser, Repairer): one failed refinement step, the declared variables and KeY's results for it.
  * Conditions and code are the raw texts shown in the editor.
  *
  * @param provider LLM provider to ask
@@ -29,9 +30,10 @@ import java.util.List;
  * @param javaVariables declared variables, e.g. "int i"
  * @param globalConditions global conditions of the diagram (read-only for the Repairer)
  * @param proofResults KeY results of the last verification of this step
+ * @param diagnosis optional Diagnoser result (plain text) that the Repairer can use, otherwise null
  */
 @Serdeable
-public record RepairRequest(
+public record StepRequest(
     @NotNull LLMProvider provider,
     @NotBlank String model,
     @Size(max = 200) String statementName,
@@ -46,7 +48,8 @@ public record RepairRequest(
     @Size(max = MAX_TEXT) String variant,
     @Size(max = 100) List<JavaVariable> javaVariables,
     @Size(max = 50) List<@Size(max = MAX_TEXT) String> globalConditions,
-    @Size(max = 10) List<ProofResult> proofResults
+    @Size(max = 10) List<ProofResult> proofResults,
+    @Size(max = MAX_TEXT) String diagnosis
 ) {
     /** Upper bound for a single condition or code text, keeps prompts small. */
     public static final int MAX_TEXT = 2000;

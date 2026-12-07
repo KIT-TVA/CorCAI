@@ -41,6 +41,8 @@ import { SimpleStatementNode } from "../../../../types/statements/nodes/simple-s
 import { DialogService } from "@openng/optimus-ui/dynamicdialog";
 import { RepairService } from "../../../../services/agents/repair.service";
 import { RepairPanelComponent } from "../../../repair-panel/repair-panel.component";
+import { DiagnosisService } from "../../../../services/agents/diagnosis.service";
+import { DiagnosisPanelComponent } from "../../../diagnosis-panel/diagnosis-panel.component";
 
 export const STATEMENT_BOTTOM_SPACE_PX = 56;
 
@@ -86,6 +88,7 @@ export class StatementComponent {
   private projectService = inject(ProjectService);
   private dialogService = inject(DialogService);
   protected repairService = inject(RepairService);
+  protected diagnosisService = inject(DiagnosisService);
 
   private static readonly EDITOR_CONTAINER_EXPANSION_TRIGGER = 150;
   private static readonly EDITOR_CONTAINER_EXPANSION = 200;
@@ -114,6 +117,18 @@ export class StatementComponent {
   public deleteRefinement(): void {
     this.treeService.deleteStatementNode(this._node);
     this.delete.emit();
+  }
+
+  /** Opens the AI explanation of why this step failed. Non-modal, so the editor stays usable (N13). */
+  public openDiagnosis(): void {
+    this.dialogService.open(DiagnosisPanelComponent, {
+      header: `Why did "${this._node.statement.name}" fail?`,
+      modal: false,
+      closable: true,
+      draggable: true,
+      width: "40rem",
+      data: { node: this._node },
+    });
   }
 
   /** Opens the AI repair proposals for this failed step. Non-modal, so the editor stays usable (N13). */

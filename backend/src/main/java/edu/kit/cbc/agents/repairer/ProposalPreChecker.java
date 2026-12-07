@@ -1,5 +1,6 @@
 package edu.kit.cbc.agents.repairer;
 
+import edu.kit.cbc.agents.StepRequest;
 import edu.kit.cbc.common.corc.FileUtil;
 import edu.kit.cbc.common.corc.cbcmodel.CbCFormula;
 import edu.kit.cbc.common.corc.cbcmodel.Condition;
@@ -67,7 +68,7 @@ public class ProposalPreChecker {
      * @param proposal the proposal to apply to a copy of the step
      * @return KeY's verdict
      */
-    public KeyPreCheck check(RepairRequest request, RepairProposal proposal) {
+    public KeyPreCheck check(StepRequest request, RepairProposal proposal) {
         if (proposal.field() == RepairableField.VARIANT) {
             return KeyPreCheck.notChecked(NEEDS_LOOP_BODY);
         }
@@ -96,7 +97,7 @@ public class ProposalPreChecker {
         executor.shutdownNow();
     }
 
-    private KeyPreCheck runKeY(RepairRequest request, RepairProposal proposal) throws IOException {
+    private KeyPreCheck runKeY(StepRequest request, RepairProposal proposal) throws IOException {
         Path proofFolder = Files.createTempDirectory("repair_precheck");
         try {
             ProofContext context = ProofContext.builder()
@@ -119,14 +120,14 @@ public class ProposalPreChecker {
         }
     }
 
-    private static List<ProofResult> checkStatement(RepairRequest request, RepairProposal proposal, KeYProofGenerator generator) {
+    private static List<ProofResult> checkStatement(StepRequest request, RepairProposal proposal, KeYProofGenerator generator) {
         Statement statement = new Statement();
         describe(statement, request);
         statement.setProgramStatement(proposal.newValue());
         return List.of(generator.generateStatement(statement).execute(ProofObligation.STATEMENT_CORRECTNESS));
     }
 
-    private static List<ProofResult> checkSelection(RepairRequest request, RepairProposal proposal, KeYProofGenerator generator) {
+    private static List<ProofResult> checkSelection(StepRequest request, RepairProposal proposal, KeYProofGenerator generator) {
         SelectionStatement selection = new SelectionStatement();
         describe(selection, request);
         List<Condition> guards = new ArrayList<>();
@@ -138,7 +139,7 @@ public class ProposalPreChecker {
         ).execute(ProofObligation.PRE_IMPLIES_GUARDS));
     }
 
-    private static List<ProofResult> checkLoop(RepairRequest request, RepairProposal proposal, KeYProofGenerator generator) {
+    private static List<ProofResult> checkLoop(StepRequest request, RepairProposal proposal, KeYProofGenerator generator) {
         SmallRepetitionStatement loop = new SmallRepetitionStatement();
         describe(loop, request);
         Condition invariant = Condition.fromString(
@@ -156,13 +157,13 @@ public class ProposalPreChecker {
     }
 
     /** Sets the name and the (unchanged) pre- and postcondition of the in-memory step. */
-    private static void describe(AbstractStatement statement, RepairRequest request) {
+    private static void describe(AbstractStatement statement, StepRequest request) {
         statement.setName(safeName(request.statementName()));
         statement.setPreCondition(Condition.fromString(request.preCondition()));
         statement.setPostCondition(Condition.fromString(request.postCondition()));
     }
 
-    private static CbCFormula formulaFor(RepairRequest request) {
+    private static CbCFormula formulaFor(StepRequest request) {
         CbCFormula formula = new CbCFormula();
         formula.setName("repair_precheck");
         formula.setJavaVariables(request.javaVariables() == null ? List.of() : request.javaVariables());
