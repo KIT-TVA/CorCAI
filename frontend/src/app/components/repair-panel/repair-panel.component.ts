@@ -3,6 +3,7 @@ import { HttpErrorResponse } from "@angular/common/http";
 import { FormsModule } from "@angular/forms";
 import { Subscription } from "rxjs";
 import {
+  DialogService,
   DynamicDialogConfig,
   DynamicDialogRef,
 } from "@openng/optimus-ui/dynamicdialog";
@@ -11,6 +12,7 @@ import { Tag } from "@openng/optimus-ui/tag";
 import { Message } from "@openng/optimus-ui/message";
 import { Textarea } from "@openng/optimus-ui/textarea";
 import { ProgressSpinner } from "@openng/optimus-ui/progressspinner";
+import { EditorService } from "../../services/editor/editor.service";
 import { RepairService } from "../../services/agents/repair.service";
 import { AbstractStatementNode } from "../../types/statements/nodes/abstract-statement-node";
 import {
@@ -19,7 +21,7 @@ import {
   RejectedProposal,
   RepairProposal,
 } from "../../types/repair";
-import { formatOpenGoal } from "../../types/proof-result";
+import { formatOpenGoal, RepairSearch } from "../../types/proof-result";
 
 type Phase = "loading" | "proposals" | "error" | "verifying" | "done";
 
@@ -54,7 +56,11 @@ const KEY_BADGES: Record<
 export class RepairPanelComponent implements OnInit, OnDestroy {
   private readonly repairService = inject(RepairService);
   private readonly ref = inject(DynamicDialogRef);
-  private readonly node: AbstractStatementNode = inject(DynamicDialogConfig).data.node;
+  private readonly editor = inject(EditorService);
+  private readonly data = inject(DynamicDialogConfig).data;
+  protected readonly search: RepairSearch | undefined = this.data.search;
+  private node: AbstractStatementNode = this.data.node;
+  protected readonly progress = signal("");
 
   protected readonly phase = signal<Phase>("loading");
   protected readonly proposals = signal<ProposalView[]>([]);
@@ -80,6 +86,27 @@ export class RepairPanelComponent implements OnInit, OnDestroy {
     this.phase.set("loading");
     this.notice.set(null);
     this.startTimer();
+    if (this.search) {
+      this.proposals.set([]);
+      this.request = this.repairService.findVerifiedRepair(this.search, message => this.progress.set(message)).subscribe({
+        next: ({target, proposal}) => {
+          this.node = target.node;
+          this.proposals.set([{proposal, editing: false, editedValue: proposal.newValue}]);
+          this.notice.set(`KeY verified the whole diagram with this change to "${this.node.statement.name}".`);
+        },
+        complete: () => {
+          this.stopTimer();
+          if (!this.proposals().length) this.notice.set("None of the proposed single changes proved the whole diagram.");
+          this.phase.set("proposals");
+        },
+        error: error => {
+          this.stopTimer();
+          this.errorText.set(error instanceof HttpErrorResponse ? errorMessage(error) : error.message);
+          this.phase.set("error");
+        },
+      });
+      return;
+    }
     this.request = this.repairService.requestRepair(this.node).subscribe({
       next: (response) => {
         this.stopTimer();
@@ -114,6 +141,10 @@ export class RepairPanelComponent implements OnInit, OnDestroy {
   }
 
   protected accept(view: ProposalView): void {
+    if (this.search && !this.search.isCurrent()) {
+      this.notice.set("The diagram changed. Run verification again before applying a repair.");
+      return;
+    }
     const value = view.editing ? view.editedValue.trim() : view.proposal.newValue;
     if (!value) {
       return;
@@ -127,6 +158,11 @@ export class RepairPanelComponent implements OnInit, OnDestroy {
     }
     if (result === "unknown-field") {
       this.notice.set("This proposal does not fit the step any more and was not applied.");
+      return;
+    }
+    if (this.search) {
+      this.editor.verifyRequested.next({reply: message => this.notice.set(message), onStarted: () => () => this.phase.set("done")});
+      this.proposals.set([]);
       return;
     }
     this.phase.set("verifying");
@@ -184,4 +220,15 @@ function errorMessage(error: HttpErrorResponse): string {
   return typeof message === "string" && message
     ? message
     : "The Repairer is currently unavailable. Your diagram is unchanged.";
+}
+
+export function openRepairPanel(dialog: DialogService, node: AbstractStatementNode, search?: RepairSearch) {
+  return dialog.open(RepairPanelComponent, {
+    header: search ? "Verified repair search" : `Repair suggestions for "${node.statement.name}"`,
+    modal: false,
+    closable: true,
+    draggable: true,
+    width: "44rem",
+    data: {node, search},
+  });
 }

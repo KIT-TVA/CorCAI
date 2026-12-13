@@ -11,6 +11,7 @@ HELP = """Orchestrator commands:
 /orchestrator verify [timeoutSeconds]
 /orchestrator agent strategist|proposer|explainer|diagnoser|repairer [root/path] [message]
 /orchestrator strategy|refine|alternatives|explain|diagnose|repair [root/path] [message]
+Verify runs KeY and requests AI repair suggestions if a proof remains open.
 Commands use the diagram currently open in the editor. The default target is root.
 """
 ACTIONS = {
@@ -79,7 +80,8 @@ async def handle(workflows, content, diagram, selection=None):
             require(len(args) <= 1, "Use /orchestrator verify [timeoutSeconds]")
             settings = options(args)
             state = await workflows.for_diagram(diagram, True)
-            state = workflows.verify(state["id"], dict(expectedVersion=state["version"], options=settings))
+            state = workflows.verify(state["id"], dict(expectedVersion=state["version"], options=settings),
+                                     repair_open=True, selection=selection)
         else:
             require(action in ACTIONS, "Unknown agent action")
             node = args.pop(0) if args and (args[0] == "root" or args[0].startswith("root/")) else "root"
@@ -109,7 +111,8 @@ async def stored_command(workflows, id, action, args, selection=None):
         return workflows.request(id, agent_request(action, args[0], version(args[1]), args[2:]) | (selection or {}))
     if action == "verify":
         require(len(args) in (1, 2), "Verification needs a formula version and an optional timeout in seconds")
-        return workflows.verify(id, dict(expectedVersion=version(args[0]), options=options(args[1:])))
+        return workflows.verify(id, dict(expectedVersion=version(args[0]), options=options(args[1:])),
+                                repair_open=True, selection=selection)
     if action == "approve":
         require(len(args) == 3, "Approval needs a proposal ID, formula version, and proposal revision")
         return await workflows.approve(id, str(UUID(args[0])),

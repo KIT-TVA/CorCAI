@@ -613,26 +613,25 @@ export class ProjectService {
           const success = await this.network.uploadFile(
               this.mapper.exportFile(item),
           );
-          if (success) {
-            const remoteRoot = this.storage.getRemoteProjectTree();
-            if (remoteRoot) {
-              const remoteElement = this.findByUrn(item.urn, remoteRoot);
-              if (remoteElement) {
-                // This is a simplified update. A more robust implementation
-                // would merge properties instead of overwriting.
-                Object.assign(remoteElement, item);
-              } else {
-                // If the element doesn't exist in the remote tree, add it.
-                const parent = this.getParentDirectory(item.urn);
-                if (parent) {
-                  const remoteParent = this.findByUrn(parent.urn, remoteRoot);
-                  if (remoteParent && remoteParent.type === "DIRECTORY") {
-                    (remoteParent as ProjectDirectory).contents.push(item);
-                  }
+          if (!success) throw new Error(`Could not save ${item.urn}`);
+          const remoteRoot = this.storage.getRemoteProjectTree();
+          if (remoteRoot) {
+            const remoteElement = this.findByUrn(item.urn, remoteRoot);
+            if (remoteElement) {
+              // This is a simplified update. A more robust implementation
+              // would merge properties instead of overwriting.
+              Object.assign(remoteElement, item);
+            } else {
+              // If the element doesn't exist in the remote tree, add it.
+              const parent = this.getParentDirectory(item.urn);
+              if (parent) {
+                const remoteParent = this.findByUrn(parent.urn, remoteRoot);
+                if (remoteParent && remoteParent.type === "DIRECTORY") {
+                  (remoteParent as ProjectDirectory).contents.push(item);
                 }
               }
-              this.storage.saveRemoteProject(remoteRoot, this.projectName);
             }
+            this.storage.saveRemoteProject(remoteRoot, this.projectName);
           }
           break;
         }

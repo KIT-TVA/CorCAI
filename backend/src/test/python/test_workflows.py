@@ -102,7 +102,10 @@ class ChatTest(unittest.IsolatedAsyncioTestCase):
         self.state["operation"] = dict(id=self.pid, status="RUNNING", phase="VERIFYING", message="Checking")
         self.service.verify.return_value = self.state
         diagram = {"path": "local.diagram"}
-        reply = await chat.handle(self.service, "/orchestrator verify", diagram)
+        selection = {"provider": "OPENAI", "model": "selected"}
+        reply = await chat.handle(self.service, "/orchestrator verify", diagram, selection)
+        self.service.verify.assert_called_once_with(self.id, dict(expectedVersion=3, options=None),
+                                                    repair_open=True, selection=selection)
         self.assertEqual(dict(workflowId=self.id, operationId=self.pid, version=3), reply["verification"])
         self.service.for_diagram.return_value = dict(id=str(uuid4()))
         other = await chat.handle(self.service, f"/orchestrator {self.id} status", diagram)

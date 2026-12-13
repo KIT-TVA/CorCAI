@@ -1,3 +1,6 @@
+import type { AbstractStatementNode } from "./statements/nodes/abstract-statement-node";
+import type { IAbstractStatementImpl } from "./statements/abstract-statement";
+
 /**
  * Detailed KeY results sent by the backend for each statement (field "proofResults").
  * Mirrors edu.kit.cbc.common.corc.proof.ProofResult in the backend.
@@ -115,4 +118,28 @@ function splitTopLevel(text: string): string[] {
   }
   parts.push(current);
   return parts.map((part) => part.replace(/\s+/g, " ").trim()).filter((part) => part.length > 0);
+}
+
+export interface FailedRepairTarget {
+  node: AbstractStatementNode;
+  path: number[];
+  verified: IAbstractStatementImpl;
+}
+
+export interface RepairSearch {
+  targets: FailedRepairTarget[];
+  isCurrent: () => boolean;
+}
+
+/** Postorder also visits parents whose failure was reported only on a child. */
+export function failedRepairTargets(verified: IAbstractStatementImpl | undefined, live: AbstractStatementNode | undefined,
+                                    path: number[] = []): FailedRepairTarget[] {
+  if (!verified || !live || verified.isProven || verified.type !== live.statement.type) return [];
+  const children = "firstStatement" in verified ? [verified.firstStatement, verified.secondStatement]
+    : "commands" in verified ? verified.commands : "loopStatement" in verified ? [verified.loopStatement] : [];
+  const targets = children.flatMap((child, index) => failedRepairTargets(child, live.children[index], [...path, index]));
+  if (["STATEMENT", "COMPOSITION", "SELECTION", "REPETITION"].includes(verified.type)) {
+    targets.push({node: live, path, verified});
+  }
+  return targets;
 }

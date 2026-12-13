@@ -319,7 +319,7 @@ class Workflows:
     def default_options(self):
         return dict(timeoutSeconds=self.verification_timeout, inlining=False)
 
-    def verify(self, id, request):
+    def verify(self, id, request, *, repair_open=False, selection=None):
         require(request is not None, "Verification settings are required")
         state = self.editable(id, request["expectedVersion"])
         options = request.get("options") or self.default_options()
@@ -327,9 +327,9 @@ class Workflows:
         proof_flags(state["formula"], [])
         invalidate(state)
         record(state, "root", "VERIFICATION_REQUESTED", options)
-        return self.start(state, "VERIFYING", "root", "Running KeY", self.verification, options)
+        return self.start(state, "VERIFYING", "root", "Running KeY", self.verification, options, repair_open, selection)
 
-    async def verification(self, id, options):
+    async def verification(self, id, options, repair_open=False, selection=None):
         state = self.store.load(id)
         operation = asyncio.current_task()
 
@@ -357,8 +357,10 @@ class Workflows:
                 progress(state, "BLOCKED", "KeY timed out; retry with a longer limit", "TIMEOUT")
             elif "TOOL_ERROR" in statuses:
                 progress(state, "BLOCKED", "KeY reported a tool error; inspect the proof results", "FAILED")
-            elif "OPEN" in statuses:
+            elif "OPEN" in statuses and repair_open:
                 progress(state, "DIAGNOSIS", "Analyzing open proof obligations")
+            elif "OPEN" in statuses:
+                progress(state, "BLOCKED", "Verification complete; proof obligations remain open", "COMPLETED")
             else:
                 message = "Formula proven by KeY" if state["formula"]["isProven"] else "Local checks complete; unrefined steps remain"
                 progress(state, "READY", message, "COMPLETED")
@@ -366,7 +368,7 @@ class Workflows:
         if state["phase"] == "DIAGNOSIS":
             node = next(o["nodePath"] for o in obligations if o["status"] == "OPEN")
             await self.agents(id, "DIAGNOSER", node, "Diagnose these open proof obligations and suggest a minimal repair",
-                              self.agent_timeout)
+                              self.agent_timeout, selection)
 
     def cancel(self, id, operationId):
         state = self.get(id)

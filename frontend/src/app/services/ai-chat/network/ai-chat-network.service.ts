@@ -20,6 +20,8 @@ import { environment } from "../../../../environments/environment";
 import { VerificationService } from "../../tree/verification/verification.service";
 import { IAbstractStatement } from "../../../types/statements/abstract-statement";
 
+import { failedRepairTargets } from "../../../types/proof-result";
+
 interface DiagramProof {
   version: number;
   operationId: string;
@@ -82,9 +84,35 @@ export class AiChatNetworkService {
     if (last?.role === "user" && /^\/orchestrator\s+verify$/.test(last.content.trim())) {
       if (!this.editor.activeDiagramUrn || this.editor.activeDiagramUrn !== this.tree.urn) {
         this._answer.next("Open a diagram in the editor before verifying.");
-      } else {
-        this.editor.verifyRequested.next(message => this._answer.next(message));
+        return;
       }
+      this.editor.verifyRequested.next({
+        reply: message => this._answer.next(message),
+        onStarted: () => {
+          const diagram = this.activeDiagram();
+          const submitted = diagram && this.snapshot(diagram);
+          return verified => {
+            if (verified.isProven || !diagram) return;
+            const current = this.activeDiagram();
+            if (!current || this.snapshot(current) !== submitted) {
+              this._answer.next("The diagram changed during verification. Run verify again for repair suggestions.");
+              return;
+            }
+            const targets = failedRepairTargets(verified.statement, this.tree.rootStatement?.childStatementNode);
+            if (targets.length) {
+              const root = this.tree.rootStatement;
+              const isCurrent = () => {
+                const open = this.activeDiagram();
+                return this.tree.rootStatement === root && !!open && this.snapshot(open) === submitted;
+              };
+              this._answer.next("Checking repairs for failed steps and their parents. KeY will verify each candidate on a copy.");
+              this.editor.repairRequested.next({targets, isCurrent});
+            } else {
+              this._answer.next("KeY returned no failed obligation on a repairable step. See the verification console for details.");
+            }
+          };
+        },
+      });
       return;
     }
     if (last?.role === "user" && /^\/orchestrator(?:\s|$)/.test(last.content.trim())) {
@@ -92,6 +120,10 @@ export class AiChatNetworkService {
       request.diagram = this.activeDiagram();
     }
 
+    this.post(request);
+  }
+
+  private post(request: LLMRequest): void {
     const snapshot = request.diagram && this.snapshot(request.diagram);
     this.http
       .post<LLMResponse>(

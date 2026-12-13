@@ -92,6 +92,13 @@ class LifecycleTest(unittest.IsolatedAsyncioTestCase):
         self.proof_status = "OPEN"
         await self.post(f"/proposals/{first['id']}/approve", dict(expectedVersion=0, proposalRevision=1), 202)
         state = await self.wait_done()
+        self.assertEqual("BLOCKED", state["phase"])
+        await self.post("/verify", dict(expectedVersion=1), 202)
+        state = await self.wait_done()
+        self.assertEqual("BLOCKED", state["phase"])
+        self.assertEqual(2, len(state["proposals"]))
+        await self.service.chat(f"/orchestrator {state['id']} verify 1", None)
+        state = await self.wait_done()
         self.assertEqual("AWAITING_APPROVAL", state["phase"])
         self.assertEqual(["APPLIED", "SUPERSEDED", "PENDING"], [p["status"] for p in state["proposals"]])
         self.assertEqual("OPEN", state["verification"]["obligations"][0]["status"])

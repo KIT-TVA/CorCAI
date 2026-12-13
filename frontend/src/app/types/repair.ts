@@ -37,6 +37,7 @@ export interface RepairRequest {
   javaVariables: IJavaVariable[];
   globalConditions: string[];
   proofResults: IProofResult[];
+  guidance?: string;
 }
 
 /** KeY's verdict on a proposal before approval. A real KeY result, not AI output. */
@@ -49,6 +50,7 @@ export interface KeyPreCheck {
 }
 
 export interface RepairProposal {
+  source?: "assignment";
   field: RepairableField;
   index: number | null;
   oldValue: string | null;

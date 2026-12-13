@@ -41,7 +41,7 @@ import { SimpleStatementNode } from "../../../../types/statements/nodes/simple-s
 
 import { DialogService } from "@openng/optimus-ui/dynamicdialog";
 import { RepairService } from "../../../../services/agents/repair.service";
-import { RepairPanelComponent } from "../../../repair-panel/repair-panel.component";
+import { openRepairPanel } from "../../../repair-panel/repair-panel.component";
 
 export const STATEMENT_BOTTOM_SPACE_PX = 56;
 
@@ -120,14 +120,7 @@ export class StatementComponent {
 
   /** Opens the AI repair proposals for this failed step. Non-modal, so the editor stays usable (N13). */
   public openRepair(): void {
-    this.dialogService.open(RepairPanelComponent, {
-      header: `Repair suggestions for "${this._node.statement.name}"`,
-      modal: false,
-      closable: true,
-      draggable: true,
-      width: "44rem",
-      data: { node: this._node },
-    });
+    openRepairPanel(this.dialogService, this._node);
   }
 
   public onEditableContentChanged(): void {

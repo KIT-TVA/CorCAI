@@ -22,7 +22,7 @@ The formula version increases after application or undo. Node identifiers are pa
 4. Wait for approval of the exact proposal revision and formula version. Editing a proposal creates a new pending revision and does not approve it.
 5. Apply the complete proposal to a copy, check the protected specification and tree invariants, and atomically persist the result. Other pending proposals become stale.
 6. Invalidate the complete formula conservatively and run KeY. A new refinement below an existing rule requires its local obligations to be proven. Unfinished children remain unverified even when their parent's local rule checks succeed.
-7. Open proof obligations trigger diagnosis and then a repair request. A repair still requires separate explicit approval. Tool errors and timeouts remain visible and support explicit retry.
+7. An orchestrator chat verify command triggers diagnosis and a repair request on an open proof. Approval and direct workflow verification report the proof result without starting agents. A repair still requires separate explicit approval. Tool errors and timeouts remain visible and support explicit retry.
 
 Root preconditions, root postconditions, global conditions, and renamings cannot be changed by proposals. Conditions inherited by children are derived by the tree service. Changes include assignment, composition, selection, repetition, skip, and narrow repairs to expressions or refinement conditions. Auxiliary declarations are restricted to new local variables.
 
@@ -109,9 +109,11 @@ Proof statuses are `UNVERIFIED`, `VERIFIED`, `OPEN`, `TIMEOUT`, `TOOL_ERROR`, an
 
 ## Existing chat
 
-In the editor, plain `/orchestrator verify` invokes the toolbar’s **Verify** action. It uses the same project-save dialog, predicate export, busy button and editor console. Choose Save when verifying a local example that needs project predicates. The console displays the outcome of that editor job.
+Plain `/orchestrator verify` in the editor chat invokes the toolbar’s **Verify** action, including the save prompt, predicate export, busy indicator and console. When that job returns a failed KeY obligation on a repairable step and the diagram still matches, the editor searches failed steps in child-before-parent order. It asks the selected model for local edits and checks each candidate on a detached full diagram with the project resources. For a sequence starting with a simple assignment, the search also tests the unchanged entry condition together with the assigned value when both are independent of the variable’s previous value. The first single edit that proves the diagram is offered for approval. The toolbar button alone runs editor verification without AI.
 
-Commands with an explicit timeout or workflow ID use the workflow verifier. Its verification and status responses can include a `verification` reference alongside `text`. The open editor follows that operation and displays its result on the matching diagram. In the editor chat, type a command while the diagram is open:
+Commands with an explicit timeout or workflow ID use the workflow verifier.
+
+Its verification and status responses can include a `verification` reference alongside `text`. The open editor follows that operation and displays its result on the matching diagram. In the editor chat, type a command while the diagram is open:
 
 ```text
 /orchestrator verify
@@ -122,7 +124,7 @@ Commands with an explicit timeout or workflow ID use the workflow verifier. Its 
 /orchestrator explain root/first
 ```
 
-For diagram-bound workflow commands, the chat sends the open diagram’s current contents, including unsaved edits. A workflow verification or agent request starts a workflow on demand. Status reads the workflow. Requests default to the root and automatically use the workflow version. Agent names are `strategist`, `proposer`, `explainer`, `diagnoser`, and `repairer`. A chat repair request uses the model selected in the editor. After verification leaves an obligation open, the built-in diagnoser summarizes the KeY evidence and the repairer uses the configured workflow model.
+For diagram-bound workflow commands, the chat sends the open diagram’s current contents, including unsaved edits. A workflow verification or agent request starts a workflow on demand. Status reads the workflow. Requests default to the root and automatically use the workflow version. Agent names are `strategist`, `proposer`, `explainer`, `diagnoser`, and `repairer`. A chat repair request uses the model selected in the editor. After verification leaves an obligation open, the built-in diagnoser summarizes the KeY evidence and the repairer uses the selected chat model or the configured default.
 
 The binding uses the project (or local workspace), file path, and imported formula. Repeated commands on the same input reuse its workflow. A different diagram or changed input has its own workflow. Unassigned local workspaces use browser session storage. Verification flags and canvas positions do not define the binding.
 

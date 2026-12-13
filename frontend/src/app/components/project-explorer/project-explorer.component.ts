@@ -360,12 +360,7 @@ export class ProjectExplorerComponent {
     if (this.projectService.shouldCreateProject) {
       this.openNewProjectDialog()?.onClose.subscribe((created) => {
         if (created) {
-          this.projectService.uploadWorkspace().then(() =>
-            this.messageService.add({
-              summary: "Save successful",
-              severity: "success",
-            }),
-          );
+          this.uploadWorkspace();
         } else {
           this.messageService.add({
             summary: "Save cancelled",
@@ -375,12 +370,20 @@ export class ProjectExplorerComponent {
         }
       });
     } else {
-      this.projectService.uploadWorkspace().then(() =>
-        this.messageService.add({
-          summary: "Save successful",
-          severity: "success",
-        }),
-      );
+      this.uploadWorkspace();
+    }
+  }
+
+  private async uploadWorkspace() {
+    try {
+      await this.projectService.uploadWorkspace();
+      this.messageService.add({summary: "Save successful", severity: "success"});
+    } catch (error) {
+      this.messageService.add({
+        summary: "Save failed",
+        detail: error instanceof Error ? error.message : "The project could not be uploaded.",
+        severity: "error",
+      });
     }
   }
 

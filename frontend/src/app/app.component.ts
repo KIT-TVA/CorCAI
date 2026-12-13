@@ -1,7 +1,8 @@
 import { Component, OnInit, inject } from "@angular/core";
 
+import { openRepairPanel } from "./components/repair-panel/repair-panel.component";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { EditorService } from "./services/editor/editor.service";
+import { EditorService, EditorVerifyRequest } from "./services/editor/editor.service";
 import { ActivatedRoute, Router, RouterOutlet } from "@angular/router";
 import { MatSidenavModule } from "@angular/material/sidenav";
 import { MatSnackBar } from "@angular/material/snack-bar";
@@ -71,7 +72,9 @@ export class AppComponent implements OnInit {
   constructor(...args: unknown[]);
 
   constructor() {
-    inject(EditorService).verifyRequested.pipe(takeUntilDestroyed()).subscribe(reply => reply(this.verify()));
+    const editor = inject(EditorService);
+    editor.repairRequested.pipe(takeUntilDestroyed()).subscribe(search => openRepairPanel(this.dialogService, search.targets[0].node, search));
+    editor.verifyRequested.pipe(takeUntilDestroyed()).subscribe(request => request.reply(this.verify(request.onStarted)));
   }
 
   public ngOnInit(): void {
@@ -92,7 +95,7 @@ export class AppComponent implements OnInit {
    * against stale files (e.g. those of a previously loaded example).
    * Sideeffect: When no backend project is connected the user is prompted to create one.
    */
-  public verify(): string {
+  public verify(onStarted?: EditorVerifyRequest["onStarted"]): string {
     if (this.globalSettingsService.isVerifying) return "Editor verification is already running. See the editor console for progress.";
     if (!this.treeService.rootFormula) return "Open a diagram in the editor before verifying.";
     this.treeService.finalizeStatements();
@@ -105,7 +108,7 @@ export class AppComponent implements OnInit {
         accept: () => {
           this.openNewProjectDialog()?.onClose.subscribe((created) => {
             if (created) {
-              this.saveAndVerify();
+              this.saveAndVerify(onStarted);
             } else {
               this.messageService.add({
                 summary: "Save cancelled",
@@ -115,18 +118,18 @@ export class AppComponent implements OnInit {
             }
           });
         },
-        reject: () => this.startVerification(),
+        reject: () => this.startVerification(onStarted),
       });
       return "Choose whether to save the project in the Verify dialog. Saving includes the project’s predicate definitions.";
     }
-    this.saveAndVerify();
+    this.saveAndVerify(onStarted);
     return "Verification requested. Follow progress and the final result in the editor console.";
   }
 
   /**
    * Save the current project to the backend and verify the currently opened diagram afterwards.
    */
-  private saveAndVerify(): void {
+  private saveAndVerify(onStarted?: EditorVerifyRequest["onStarted"]): void {
     this.globalSettingsService.isVerifying = true;
     this.predicateService.exportPredicates();
     this.projectService.uploadWorkspace().then(
@@ -135,7 +138,7 @@ export class AppComponent implements OnInit {
           summary: "Save successful",
           severity: "success",
         });
-        this.startVerification();
+        this.startVerification(onStarted);
       },
       () => {
         this.globalSettingsService.isVerifying = false;
@@ -149,12 +152,13 @@ export class AppComponent implements OnInit {
     );
   }
 
-  private startVerification(): void {
+  private startVerification(onStarted?: EditorVerifyRequest["onStarted"]): void {
     this.globalSettingsService.isVerifying = true;
     this.networkTreeService.verify(
       this.treeService.rootFormula,
       this.projectService.projectId,
       this.treeService.urn,
+      onStarted?.(),
     );
   }
 

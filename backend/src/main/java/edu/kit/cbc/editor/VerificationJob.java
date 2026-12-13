@@ -37,6 +37,11 @@ public class VerificationJob extends Thread {
     private static final Logger LOGGER = Logger.getGlobal();
 
     VerificationJob(Optional<String> projectId, CbCFormula formula, FilesController filesController, Runnable onFinished) throws IOException {
+        this(projectId, formula, filesController, onFinished, false);
+    }
+
+    VerificationJob(Optional<String> projectId, CbCFormula formula, FilesController filesController,
+                    Runnable onFinished, boolean preview) throws IOException {
         log = "";
         listeners = new HashSet<Function<String, Boolean>>();
         this.projectId = projectId;
@@ -57,7 +62,7 @@ public class VerificationJob extends Thread {
         if (projectId.isPresent()) {
             List<Path> includeFiles = filesController.retrieveFiles(projectId.get(), ".key", "include");
             List<Path> javaSrcFiles = filesController.retrieveFiles(projectId.get(), ".java", "javaSrc");
-            List<Path> existingKeyFiles = filesController.retrieveFiles(projectId.get(), ".key", "proofs");
+            List<Path> existingKeyFiles = preview ? List.of() : filesController.retrieveFiles(projectId.get(), ".key", "proofs");
 
             LOGGER.info("Included KeY-Files: " + includeFiles);
             LOGGER.info("Included Java-Files: " + javaSrcFiles);
@@ -69,13 +74,21 @@ public class VerificationJob extends Thread {
         log("verification initialized");
     }
 
-    public void run() {
+    boolean verify(boolean publishProofs) {
+        try {
+            return runProof(publishProofs);
+        } finally {
+            cleanProofFiles();
+        }
+    }
+
+    private boolean runProof(boolean publishProofs) {
         log("verification started");
         boolean proven = formula.getStatement().prove(context.build());
         formula.setProven(proven);
 
         Path proofFolder = context.build().getProofFolder();
-        if (projectId.isPresent()) {
+        if (publishProofs && projectId.isPresent()) {
             try {
                 List<Path> proofFiles;
                 proofFiles = Files.find(proofFolder, 10, (path, attributes) -> {
@@ -94,8 +107,12 @@ public class VerificationJob extends Thread {
             }
         }
 
+        return proven;
+    }
+
+    private void cleanProofFiles() {
         try {
-            FileUtil.deleteDirectory(proofFolder);
+            FileUtil.deleteDirectory(context.build().getProofFolder());
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -115,6 +132,10 @@ public class VerificationJob extends Thread {
             });
         }
 
+    }
+
+    public void run() {
+        boolean proven = verify(true);
         hasResult = true;
         log("verification complete");
         if (proven) {

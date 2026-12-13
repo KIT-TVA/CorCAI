@@ -2,10 +2,14 @@ import { provideHttpClient } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { fakeAsync, TestBed, tick } from "@angular/core/testing";
 import { Condition } from "../../../types/condition/condition";
-import { LocalCBCFormula } from "../../../types/CBCFormula";
+import { CBCFormula, LocalCBCFormula } from "../../../types/CBCFormula";
+import { CompositionStatement } from "../../../types/statements/composition-statement";
+import { RepairService } from "../../agents/repair.service";
+import { AiChatService } from "../ai-chat.service";
+import { failedRepairTargets } from "../../../types/proof-result";
 import { RootStatement } from "../../../types/statements/root-statement";
 import { Statement } from "../../../types/statements/simple-statement";
-import { EditorService } from "../../editor/editor.service";
+import { EditorService, EditorVerifyRequest } from "../../editor/editor.service";
 import { ProjectService } from "../../project/project.service";
 import { TreeService } from "../../tree/tree.service";
 import { AiMessage } from "../ai-message";
@@ -24,6 +28,7 @@ describe("Workflow verification in the editor", () => {
     TestBed.configureTestingModule({providers: [
       provideHttpClient(), provideHttpClientTesting(),
       {provide: ProjectService, useValue: project},
+      {provide: AiChatService, useValue: {selectedProvider: {provider: "OPENAI", model: "test"}}},
     ]});
     http = TestBed.inject(HttpTestingController);
     tree = TestBed.inject(TreeService);
@@ -37,11 +42,111 @@ describe("Workflow verification in the editor", () => {
 
   afterEach(() => http.verify());
 
-  it("uses the toolbar action for a plain verify command", () => {
-    const requested = jasmine.createSpy();
-    TestBed.inject(EditorService).verifyRequested.subscribe(requested);
+  function verifyFromChat() {
+    let request!: EditorVerifyRequest;
+    TestBed.inject(EditorService).verifyRequested.subscribe(value => request = value);
     service.sendHistory([new AiMessage(0, "/orchestrator verify")], "OPENAI", "test");
-    expect(requested).toHaveBeenCalledTimes(1);
+    http.expectNone(r => r.url.endsWith("/editor/askquestion"));
+    return request.onStarted();
+  }
+
+  function failedFormula() {
+    const formula = new CBCFormula();
+    formula.statement = new Statement("Assign", new Condition("true"), new Condition("x == 1"), "x = 0;");
+    formula.statement.proofResults = [{obligation: "STATEMENT_CORRECTNESS", status: "FAILED",
+      totalOpenGoals: 1, openGoals: [" ==> 0 = 1"], errorMessage: null}];
+    return formula;
+  }
+
+  it("requests a repair only after the editor returns a failed proof", () => {
+    const open = jasmine.createSpy();
+    TestBed.inject(EditorService).repairRequested.subscribe(open);
+    verifyFromChat()(failedFormula());
+    const node = tree.rootStatement!.childStatementNode!;
+    expect(open).toHaveBeenCalledTimes(1);
+    const search = open.calls.mostRecent().args[0];
+    expect(search.targets.map((target: {node: unknown}) => target.node)).toEqual([node]);
+    expect(search.targets[0].verified.proofResults[0].openGoals).toContain(" ==> 0 = 1");
+  });
+
+  it("tries the failed parent when a child proposal leaves the full diagram open", () => {
+    const pre = new Condition("true");
+    const middle = new Condition("false");
+    const post = new Condition("x == 1");
+    const first = new Statement("Assign", pre, middle, "x = 1;");
+    const second = new Statement("KeepX", middle, post, "x = x;");
+    second.isProven = true;
+    const sequence = new CompositionStatement("Sequence", pre, post, middle, first, second);
+    tree.setFormula(new LocalCBCFormula("test", new RootStatement("Root", pre, post, sequence)), path);
+    const targets = failedRepairTargets(sequence, tree.rootStatement!.childStatementNode);
+    expect(targets.map(target => target.node.statement.name)).toEqual(["Assign", "Sequence"]);
+    const found = jasmine.createSpy();
+    TestBed.inject(RepairService).findVerifiedRepair({targets, isCurrent: () => true}, () => {}).subscribe(found);
+    const repair = () => http.expectOne(r => r.url.endsWith("/agents/repair"));
+    const preview = () => http.expectOne(r => r.url.endsWith("/editor/repair-preview"));
+    repair().flush({proposals: [{field: "PROGRAM_STATEMENT", oldValue: "x = 1;", newValue: "x = 2;"}]});
+    preview().flush(false);
+    expect(found).not.toHaveBeenCalled();
+    const parent = repair();
+    expect(parent.request.body.statementName).toBe("Sequence");
+    parent.flush({proposals: [{field: "INTERMEDIATE_CONDITION", oldValue: "false", newValue: "x == 1"}]});
+    // A derived condition is also checked; a failed check must still allow model alternatives.
+    preview().flush(false);
+    const check = preview();
+    const copy = check.request.body.statement;
+    expect(copy.firstStatement.programStatement).toBe("x = 1;");
+    expect(copy.firstStatement.postCondition.condition).toBe("x == 1");
+    expect(copy.secondStatement.preCondition.condition).toBe("x == 1");
+    check.flush(true);
+    expect(found.calls.mostRecent().args[0].target.node.statement.name).toBe("Sequence");
+    expect(sequence.intermediateCondition.condition).toBe("false");
+  });
+
+  it("checks a preserved predicate and the assigned index when the model misses the range change", () => {
+    const pre = new Condition("appears(A, x, 0, A.length)");
+    const middle = new Condition("appears(A, x, 1, A.length) && i == A.length-1");
+    const post = new Condition("A[i] == x");
+    const init = new Statement("Init", pre, middle, "i = A.length-1;");
+    const tail = new Statement("Tail", middle, post, "i = i;");
+    tail.isProven = true;
+    const sequence = new CompositionStatement("Comp", pre, post, middle, init, tail);
+    tree.setFormula(new LocalCBCFormula("search", new RootStatement("Root", pre, post, sequence)), path);
+    const targets = failedRepairTargets(sequence, tree.rootStatement!.childStatementNode);
+    const found = jasmine.createSpy();
+    TestBed.inject(RepairService).findVerifiedRepair({targets, isCurrent: () => true}, () => {}).subscribe(found);
+    http.expectOne(r => r.url.endsWith("/agents/repair")).flush({proposals: []});
+    http.expectOne(r => r.url.endsWith("/agents/repair")).flush({proposals: []});
+    const check = http.expectOne(r => r.url.endsWith("/editor/repair-preview"));
+    const condition = "(appears(A, x, 0, A.length)) && i == (A.length-1)";
+    expect(check.request.body.statement.intermediateCondition.condition).toBe(condition);
+    expect(check.request.body.statement.firstStatement.postCondition.condition).toBe(condition);
+    expect(check.request.body.statement.secondStatement.preCondition.condition).toBe(condition);
+    expect(found).not.toHaveBeenCalled();
+    check.flush(true);
+    expect(found.calls.mostRecent().args[0].proposal.newValue).toBe(condition);
+    expect(middle.condition).toContain("x, 1,");
+  });
+
+  it("finishes a proven editor job without starting repair", () => {
+    const open = jasmine.createSpy();
+    TestBed.inject(EditorService).repairRequested.subscribe(open);
+    const result = new CBCFormula();
+    result.isProven = true;
+    verifyFromChat()(result);
+    expect(open).not.toHaveBeenCalled();
+    http.expectNone(r => r.url.endsWith("/editor/askquestion"));
+  });
+
+  it("discards repair evidence when the diagram was edited during verification", () => {
+    const open = jasmine.createSpy();
+    TestBed.inject(EditorService).repairRequested.subscribe(open);
+    const finish = verifyFromChat();
+    tree.rootStatement!.postcondition.next(new Condition("x == 2"));
+    tree.finalizeStatements();
+    // Update the actual diagram just as the editor's finalize subscription does.
+    tree.rootFormula!.statement!.postCondition = new Condition("x == 2");
+    finish(failedFormula());
+    expect(open).not.toHaveBeenCalled();
     http.expectNone(r => r.url.endsWith("/editor/askquestion"));
   });
 

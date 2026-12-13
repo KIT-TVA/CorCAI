@@ -46,6 +46,7 @@ export class NetworkJobService {
   private verificationResult(
     uuid: string,
     apply: (group: ConsoleLogGroup, formula: LocalCBCFormula) => Promise<void>,
+    onVerified?: (result: ICBCFormula) => void,
   ) {
     const group = this.verificationService.beginVerificationLog();
     const ws = new WebSocketService(environment.apiUrl + NetworkJobService.verifyWebSocketPath + uuid);
@@ -55,7 +56,10 @@ export class NetworkJobService {
       finalize(() => ws.disconnect()),
       switchMap(() => this.http.get<ICBCFormula>(environment.apiUrl + NetworkJobService.verifyResultPath + uuid)),
       tap(result => this.verificationService.reportProofResults(group, result)),
-      switchMap(result => apply(group, this.mapper.importFormula(result))),
+      switchMap(async result => {
+        await apply(group, this.mapper.importFormula(result));
+        onVerified?.(result);
+      }),
       catchError(error => {
         this.consoleService.setGroupStatus(group, "FAIL");
         throw error;
@@ -73,6 +77,7 @@ export class NetworkJobService {
     root: LocalCBCFormula | undefined,
     projectId: string | undefined,
     urn: string,
+    onVerified?: (result: ICBCFormula) => void,
   ) {
     let params = new HttpParams();
 
@@ -93,7 +98,7 @@ export class NetworkJobService {
       )
       .pipe(
         switchMap(uuid => this.verificationResult(uuid, (group, formula) =>
-          this.verificationService.next(group, formula, urn))),
+          this.verificationService.next(group, formula, urn), onVerified)),
         tap(() => this.projectService.downloadWorkspace()),
         finalize(() => {
           this.consoleService.finishLoading();

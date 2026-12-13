@@ -108,6 +108,18 @@ public class EditorController {
         return HttpResponse.ok(jobId);
     }
 
+    /** Check a detached repair candidate with project resources and disposable proof files. */
+    @Post("/repair-preview")
+    public boolean checkRepairPreview(@QueryValue Optional<String> projectId, @Body @Valid CbCFormula formula)
+        throws IOException {
+        try {
+            edu.kit.cbc.common.corc.parsing.SemanticChecker.checkVariables(formula);
+        } catch (edu.kit.cbc.common.corc.parsing.SemanticException invalidCandidate) {
+            return false;
+        }
+        return new VerificationJob(projectId, formula, filesController, null, true).verify(false);
+    }
+
     @Post(uri = "/javaGen")
     @Produces(MediaType.TEXT_PLAIN)
     @Consumes(MediaType.APPLICATION_JSON)
