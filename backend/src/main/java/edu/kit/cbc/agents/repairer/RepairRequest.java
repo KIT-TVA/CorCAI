@@ -48,26 +48,9 @@ public record RepairRequest(
     @Size(max = 100) List<JavaVariable> javaVariables,
     @Size(max = 50) List<@Size(max = MAX_TEXT) String> globalConditions,
     @Size(max = 10) List<ProofResult> proofResults,
-    @Size(max = MAX_TEXT) String guidance
+    @Size(max = MAX_TEXT) String guidance,
+    String firstAssignment
 ) {
     /** Upper bound for a single condition or code text, keeps prompts small. */
     public static final int MAX_TEXT = 2000;
-
-    /**
-     * Current value of a changeable field.
-     *
-     * @param field the field
-     * @param index guard index, only used for {@link RepairableField#GUARD}
-     * @return the current text, or null if the step has no such value
-     */
-    public String currentValue(RepairableField field, Integer index) {
-        return switch (field) {
-            case PROGRAM_STATEMENT -> programStatement;
-            case INTERMEDIATE_CONDITION -> intermediateCondition;
-            case GUARD -> guards != null && index != null && index >= 0 && index < guards.size() ? guards.get(index) : null;
-            case LOOP_GUARD -> loopGuard;
-            case INVARIANT -> invariant;
-            case VARIANT -> variant;
-        };
-    }
 }

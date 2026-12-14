@@ -4,7 +4,9 @@ The Python orchestrator owns workflow snapshots, proposal approval, verification
 
 Local development requires Python 3.10 or later on the backend PATH. Install JPype in that interpreter with `python3 -m pip install -r requirements.txt` from the backend directory. Both backend Docker images include the interpreter and dependency. The Python package ships inside the backend application. The workflow engine lives in [src/main/python/orchestrator](src/main/python/orchestrator).
 
-The Python gateway calls the Java repairer at `POST /agents/repair` on the local backend. The repairer asks the selected model for up to three single-field edits, validates syntax and declarations, and ranks proposals using KeY pre-checks. Each workflow alternative has its own approval and preview. The editor repair panel uses the same service. Other generation roles still report `AGENT_UNAVAILABLE`.
+The workflow gateway and the editor repair panel both use `POST /agents/repair`. Micronaut validates the HTTP request and connects a Python repair worker to the existing model provider. Python builds the prompt, validates single-field edits with the shared parser, runs isolated KeY pre-checks and ranks the proposals. Each workflow alternative has its own approval and preview. Other generation roles still report `AGENT_UNAVAILABLE`.
+
+For the editor command `/orchestrator verify`, Python plans a child-first search over failed steps and their parents. The browser maps that plan to the open diagram and checks candidates on detached copies using the editor’s full verification endpoint. The repair panel offers the first edit that proves the diagram. The toolbar Verify button runs the usual proof job.
 
 ## Scope and persistence
 

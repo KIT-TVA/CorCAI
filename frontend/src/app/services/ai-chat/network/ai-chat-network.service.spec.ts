@@ -6,7 +6,7 @@ import { CBCFormula, LocalCBCFormula } from "../../../types/CBCFormula";
 import { CompositionStatement } from "../../../types/statements/composition-statement";
 import { RepairService } from "../../agents/repair.service";
 import { AiChatService } from "../ai-chat.service";
-import { failedRepairTargets } from "../../../types/proof-result";
+import { bindRepairTargets, RepairPlanStep } from "../../../types/proof-result";
 import { RootStatement } from "../../../types/statements/root-statement";
 import { Statement } from "../../../types/statements/simple-statement";
 import { EditorService, EditorVerifyRequest } from "../../editor/editor.service";
@@ -58,15 +58,22 @@ describe("Workflow verification in the editor", () => {
     return formula;
   }
 
+  const planStep = (path: number[], type: RepairPlanStep["type"]): RepairPlanStep =>
+    ({path, type, guidance: "Review failed proof.", proofResults: []});
+
   it("requests a repair only after the editor returns a failed proof", () => {
     const open = jasmine.createSpy();
     TestBed.inject(EditorService).repairRequested.subscribe(open);
-    verifyFromChat()(failedFormula());
+    const failed = failedFormula();
+    verifyFromChat()(failed);
+    http.expectOne(r => r.url.endsWith("/repair-plan")).flush([
+      {...planStep([], "STATEMENT"), proofResults: failed.statement!.proofResults}
+    ]);
     const node = tree.rootStatement!.childStatementNode!;
     expect(open).toHaveBeenCalledTimes(1);
     const search = open.calls.mostRecent().args[0];
     expect(search.targets.map((target: {node: unknown}) => target.node)).toEqual([node]);
-    expect(search.targets[0].verified.proofResults[0].openGoals).toContain(" ==> 0 = 1");
+    expect(search.targets[0].proofResults[0].openGoals).toContain(" ==> 0 = 1");
   });
 
   it("tries the failed parent when a child proposal leaves the full diagram open", () => {
@@ -78,7 +85,7 @@ describe("Workflow verification in the editor", () => {
     second.isProven = true;
     const sequence = new CompositionStatement("Sequence", pre, post, middle, first, second);
     tree.setFormula(new LocalCBCFormula("test", new RootStatement("Root", pre, post, sequence)), path);
-    const targets = failedRepairTargets(sequence, tree.rootStatement!.childStatementNode);
+    const targets = bindRepairTargets([planStep([0], "STATEMENT"), planStep([], "COMPOSITION")], tree.rootStatement!.childStatementNode);
     expect(targets.map(target => target.node.statement.name)).toEqual(["Assign", "Sequence"]);
     const found = jasmine.createSpy();
     TestBed.inject(RepairService).findVerifiedRepair({targets, isCurrent: () => true}, () => {}).subscribe(found);
@@ -89,7 +96,9 @@ describe("Workflow verification in the editor", () => {
     expect(found).not.toHaveBeenCalled();
     const parent = repair();
     expect(parent.request.body.statementName).toBe("Sequence");
-    parent.flush({proposals: [{field: "INTERMEDIATE_CONDITION", oldValue: "false", newValue: "x == 1"}]});
+    expect(parent.request.body.firstAssignment).toBe("x = 1;");
+    parent.flush({proposals: [{field: "INTERMEDIATE_CONDITION", oldValue: "false", newValue: "x == (1)"},
+      {field: "INTERMEDIATE_CONDITION", oldValue: "false", newValue: "x == 1"}]});
     // A derived condition is also checked; a failed check must still allow model alternatives.
     preview().flush(false);
     const check = preview();
@@ -111,13 +120,16 @@ describe("Workflow verification in the editor", () => {
     tail.isProven = true;
     const sequence = new CompositionStatement("Comp", pre, post, middle, init, tail);
     tree.setFormula(new LocalCBCFormula("search", new RootStatement("Root", pre, post, sequence)), path);
-    const targets = failedRepairTargets(sequence, tree.rootStatement!.childStatementNode);
+    const targets = bindRepairTargets([planStep([0], "STATEMENT"), planStep([], "COMPOSITION")], tree.rootStatement!.childStatementNode);
     const found = jasmine.createSpy();
     TestBed.inject(RepairService).findVerifiedRepair({targets, isCurrent: () => true}, () => {}).subscribe(found);
     http.expectOne(r => r.url.endsWith("/agents/repair")).flush({proposals: []});
-    http.expectOne(r => r.url.endsWith("/agents/repair")).flush({proposals: []});
-    const check = http.expectOne(r => r.url.endsWith("/editor/repair-preview"));
+    const parent = http.expectOne(r => r.url.endsWith("/agents/repair"));
+    expect(parent.request.body.firstAssignment).toBe("i = A.length-1;");
     const condition = "(appears(A, x, 0, A.length)) && i == (A.length-1)";
+    parent.flush({proposals: [{field: "INTERMEDIATE_CONDITION", source: "assignment", oldValue: middle.condition,
+      newValue: condition, index: null, keyPreCheck: null}]});
+    const check = http.expectOne(r => r.url.endsWith("/editor/repair-preview"));
     expect(check.request.body.statement.intermediateCondition.condition).toBe(condition);
     expect(check.request.body.statement.firstStatement.postCondition.condition).toBe(condition);
     expect(check.request.body.statement.secondStatement.preCondition.condition).toBe(condition);

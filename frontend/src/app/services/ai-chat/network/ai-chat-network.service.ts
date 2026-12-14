@@ -20,7 +20,7 @@ import { environment } from "../../../../environments/environment";
 import { VerificationService } from "../../tree/verification/verification.service";
 import { IAbstractStatement } from "../../../types/statements/abstract-statement";
 
-import { failedRepairTargets } from "../../../types/proof-result";
+import { bindRepairTargets, RepairPlanStep } from "../../../types/proof-result";
 
 interface DiagramProof {
   version: number;
@@ -98,18 +98,25 @@ export class AiChatNetworkService {
               this._answer.next("The diagram changed during verification. Run verify again for repair suggestions.");
               return;
             }
-            const targets = failedRepairTargets(verified.statement, this.tree.rootStatement?.childStatementNode);
-            if (targets.length) {
-              const root = this.tree.rootStatement;
-              const isCurrent = () => {
-                const open = this.activeDiagram();
-                return this.tree.rootStatement === root && !!open && this.snapshot(open) === submitted;
-              };
-              this._answer.next("Checking repairs for failed steps and their parents. KeY will verify each candidate on a copy.");
-              this.editor.repairRequested.next({targets, isCurrent});
-            } else {
-              this._answer.next("KeY returned no failed obligation on a repairable step. See the verification console for details.");
-            }
+            const root = this.tree.rootStatement;
+            const isCurrent = () => {
+              const open = this.activeDiagram();
+              return this.tree.rootStatement === root && !!open && this.snapshot(open) === submitted;
+            };
+            this.http.post<RepairPlanStep[]>(environment.apiUrl + "/editor/orchestrator/repair-plan",
+              {statement: verified.statement}).subscribe({
+              next: plan => {
+                if (!isCurrent()) return;
+                const targets = bindRepairTargets(plan, root?.childStatementNode);
+                if (targets.length) {
+                  this._answer.next("Checking repairs for failed steps and their parents. KeY will verify each candidate on a copy.");
+                  this.editor.repairRequested.next({targets, isCurrent});
+                } else {
+                  this._answer.next("KeY returned no failed obligation on a repairable step. See the verification console for details.");
+                }
+              },
+              error: () => this._error.next("Could not retrieve the repair plan. Run verify again."),
+            });
           };
         },
       });

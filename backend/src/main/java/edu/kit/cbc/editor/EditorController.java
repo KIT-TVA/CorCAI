@@ -34,7 +34,6 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -179,13 +178,6 @@ public class EditorController {
     }
 
     private void startPython() throws IOException, URISyntaxException {
-        var location = EditorController.class.getProtectionDomain().getCodeSource().getLocation().toURI();
-        String launcher = "import runpy,sys;sys.path.insert(0,sys.argv.pop(1));"
-            + "runpy.run_module('orchestrator',run_name='__main__')";
-        var builder = new ProcessBuilder(environment.getProperty("orchestrator.python-executable", String.class, "python3"),
-            "-I", "-B", "-u", "-c", launcher, Path.of(location).toString());
-        builder.environment().put("CLASSPATH", System.getProperty("java.class.path"));
-        builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
         final var proof = Map.of(
             "user", environment.getRequiredProperty("aws.accessKeyId", String.class),
             "secret", environment.getRequiredProperty("aws.secretKey", String.class),
@@ -193,7 +185,7 @@ public class EditorController {
             "endpoint", environment.getRequiredProperty("aws.services.s3.endpoint-override", String.class),
             "bucket", environment.getRequiredProperty("micronaut.object-storage.aws.default.bucket", String.class),
             "workerClasspath", environment.getProperty("orchestrator.verification.worker-classpath", String.class, ""));
-        python = builder.redirectError(ProcessBuilder.Redirect.INHERIT).start();
+        python = PythonWorker.start(environment, "orchestrator");
         input = python.outputWriter(StandardCharsets.UTF_8);
         output = python.inputReader(StandardCharsets.UTF_8);
         send(Map.of("directory", environment.getProperty("orchestrator.storage-directory", String.class, "data/orchestrator"),

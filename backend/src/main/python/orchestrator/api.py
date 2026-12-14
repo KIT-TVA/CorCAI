@@ -6,6 +6,7 @@ from uuid import UUID
 
 from . import tree
 from .formula import diagram_proof
+from .repair_plan import targets
 from .storage import WorkflowError, require
 
 BASE = "/editor/orchestrator/workflows"
@@ -36,6 +37,12 @@ async def route(service, development, method, uri, raw):
         result = await service.command("chat", {"content": body["content"], "diagram": body.get("diagram"),
                                                 "selection": {k: body[k] for k in ("provider", "model") if k in body}})
         return 200, result
+    if path == "/editor/orchestrator/repair-plan" and method == "POST":
+        require(isinstance(body.get("statement"), dict), "A verified statement is required")
+        try:
+            return 200, list(targets(body["statement"]))
+        except (KeyError, AttributeError, TypeError) as error:
+            raise WorkflowError("Invalid verification tree") from error
     if path == BASE:
         if method == "GET":
             return 200, await service.command("list", dict(project=query.get("projectId", [None])[0], includeUnassigned=development))

@@ -4,7 +4,7 @@ import { LLMProviderType } from "../services/ai-chat/ai-message";
 
 /**
  * Types of the Repairer agent (POST /agents/repair).
- * Mirror edu.kit.cbc.agents.repairer.* in the backend.
+ * Wire contract shared with the Python repair agent.
  */
 export type RepairableField =
   | "PROGRAM_STATEMENT"
@@ -38,6 +38,7 @@ export interface RepairRequest {
   globalConditions: string[];
   proofResults: IProofResult[];
   guidance?: string;
+  firstAssignment?: string;
 }
 
 /** KeY's verdict on a proposal before approval. A real KeY result, not AI output. */

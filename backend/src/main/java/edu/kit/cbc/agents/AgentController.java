@@ -1,7 +1,11 @@
 package edu.kit.cbc.agents;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.kit.cbc.agents.repairer.RepairRequest;
-import edu.kit.cbc.agents.repairer.RepairerAgent;
+import edu.kit.cbc.editor.PythonWorker;
+import edu.kit.cbc.editor.llm.LLMClientRegistry;
+import edu.kit.cbc.editor.llm.LLMQueryDto;
+import io.micronaut.context.env.Environment;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.HttpStatus;
 import io.micronaut.http.MediaType;
@@ -13,6 +17,9 @@ import io.micronaut.http.annotation.Produces;
 import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.scheduling.annotation.ExecuteOn;
 import jakarta.validation.Valid;
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -29,10 +36,13 @@ public class AgentController {
         "The AI service is currently unavailable. Your diagram is unchanged. Please try again later or choose another model.";
     private static final String UNSUPPORTED_PROVIDER = "The selected AI provider is not supported.";
 
-    private final RepairerAgent repairer;
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private final Environment environment;
+    private final LLMClientRegistry providers;
 
-    public AgentController(RepairerAgent repairer) {
-        this.repairer = repairer;
+    public AgentController(Environment environment, LLMClientRegistry providers) {
+        this.environment = environment;
+        this.providers = providers;
     }
 
     /**
@@ -46,12 +56,36 @@ public class AgentController {
     @Produces(MediaType.APPLICATION_JSON)
     public HttpResponse<?> repair(@Body @Valid RepairRequest request) {
         try {
-            return HttpResponse.ok(repairer.repair(request));
+            var worker = PythonWorker.start(environment, "orchestrator.repair_agent");
+            try (var input = worker.outputWriter(StandardCharsets.UTF_8);
+                 var output = worker.inputReader(StandardCharsets.UTF_8)) {
+                input.write(JSON.writeValueAsString(Map.of("request", request, "timeout",
+                    environment.getProperty("agents.precheck.timeout-seconds", Long.class, 30L))));
+                input.newLine();
+                input.flush();
+                String line;
+                while ((line = output.readLine()) != null) {
+                    var event = JSON.readTree(line);
+                    if (event.has("result")) {
+                        return HttpResponse.ok(event.required("result").toString()).contentType(MediaType.APPLICATION_JSON_TYPE);
+                    }
+                    var query = new LLMQueryDto(List.of(new LLMQueryDto.LLMQueryInput(
+                        event.required("prompt").textValue(), "user")), request.model(), request.provider(), null);
+                    var answer = providers.getClient(request.provider()).sendQuery(query);
+                    input.write(JSON.writeValueAsString(Map.of("answer", answer.text())));
+                    input.newLine();
+                    input.flush();
+                }
+                throw new IOException("Repair worker exited without a result");
+            } finally {
+                worker.descendants().forEach(ProcessHandle::destroyForcibly);
+                worker.destroyForcibly();
+            }
         } catch (IllegalArgumentException e) {
             return HttpResponse.badRequest(error(UNSUPPORTED_PROVIDER));
-        } catch (RuntimeException e) {
+        } catch (IOException | URISyntaxException | RuntimeException e) {
             // Raw provider errors stay in the server log and are not forwarded to the client (N12).
-            LOGGER.warning("Repairer failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            LOGGER.warning("Repairer failed: " + e.getClass().getSimpleName());
             return HttpResponse.status(HttpStatus.SERVICE_UNAVAILABLE).body(error(AI_UNAVAILABLE));
         }
     }

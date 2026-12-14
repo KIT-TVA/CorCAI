@@ -120,10 +120,15 @@ function splitTopLevel(text: string): string[] {
   return parts.map((part) => part.replace(/\s+/g, " ").trim()).filter((part) => part.length > 0);
 }
 
-export interface FailedRepairTarget {
-  node: AbstractStatementNode;
+export interface RepairPlanStep {
   path: number[];
-  verified: IAbstractStatementImpl;
+  type: IAbstractStatementImpl["type"];
+  guidance: string;
+  proofResults: IProofResult[];
+}
+
+export interface FailedRepairTarget extends RepairPlanStep {
+  node: AbstractStatementNode;
 }
 
 export interface RepairSearch {
@@ -131,15 +136,11 @@ export interface RepairSearch {
   isCurrent: () => boolean;
 }
 
-/** Postorder also visits parents whose failure was reported only on a child. */
-export function failedRepairTargets(verified: IAbstractStatementImpl | undefined, live: AbstractStatementNode | undefined,
-                                    path: number[] = []): FailedRepairTarget[] {
-  if (!verified || !live || verified.isProven || verified.type !== live.statement.type) return [];
-  const children = "firstStatement" in verified ? [verified.firstStatement, verified.secondStatement]
-    : "commands" in verified ? verified.commands : "loopStatement" in verified ? [verified.loopStatement] : [];
-  const targets = children.flatMap((child, index) => failedRepairTargets(child, live.children[index], [...path, index]));
-  if (["STATEMENT", "COMPOSITION", "SELECTION", "REPETITION"].includes(verified.type)) {
-    targets.push({node: live, path, verified});
-  }
-  return targets;
+/** Bind the Python repair plan to the matching nodes in the current editor. */
+export function bindRepairTargets(plan: RepairPlanStep[], root: AbstractStatementNode | undefined): FailedRepairTarget[] {
+  return plan.flatMap(step => {
+    let node = root;
+    for (const index of step.path) node = node?.children[index];
+    return node && node.statement.type === step.type ? [{...step, node}] : [];
+  });
 }

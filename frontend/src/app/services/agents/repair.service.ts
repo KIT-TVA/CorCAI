@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import { Injectable, inject } from "@angular/core";
 import { BehaviorSubject, Observable, catchError, concatMap, defer, filter, from, map, of, take, throwError } from "rxjs";
 import { environment } from "../../../environments/environment";
-import { FailedRepairTarget, RepairSearch, collectProofResults } from "../../types/proof-result";
+import { FailedRepairTarget, RepairSearch } from "../../types/proof-result";
 import { RootStatementNode } from "../../types/statements/nodes/root-statement-node";
 import { CbcFormulaMapperService } from "../project/mapper/cbc-formula-mapper.service";
 import { ICondition } from "../../types/condition/condition";
@@ -76,21 +76,13 @@ export class RepairService {
         if (!search.isCurrent()) return throwError(() => new Error("The diagram changed. Verify again to search this version."));
         progress(`Asking the Repairer about "${target.node.statement.name}"…`);
         const request = this.buildRequest(target.node);
-        request.proofResults = collectProofResults(target.verified).map(entry => entry.result)
-          .filter(result => result.status === "FAILED").slice(0, 10);
-        const context = JSON.stringify(target.verified, (key, value) =>
-          ["position", "proofResults", "id", "nodeState"].includes(key) ? undefined : value);
-        const guidance = target.node instanceof CompositionStatementNode
-          ? "Compare each intermediate conjunct with the entry contract and the first child's effects, including predicate arguments."
-          : "Consider the failed step's implementation and contracts.";
-        request.guidance = (guidance + " " + context).slice(0, 2000);
-        const assignmentCandidate = this.assignmentIntermediate(target);
+        request.proofResults = target.proofResults;
+        request.guidance = target.guidance;
+        if (target.node instanceof CompositionStatementNode && target.node.firstStatementNode instanceof SimpleStatementNode) {
+          request.firstAssignment = target.node.firstStatementNode.programStatement.value.condition;
+        }
         return this.http.post<RepairResponse>(environment.apiUrl + RepairService.repairPath, request).pipe(
-          concatMap(response => {
-            if (!assignmentCandidate) return from(response.proposals);
-            const alternatives = response.proposals.filter(p => normalize(p.newValue) !== normalize(assignmentCandidate.newValue));
-            return from([assignmentCandidate, ...alternatives]);
-          }),
+          concatMap(response => from(response.proposals)),
           concatMap(proposal => defer(() => {
             if (!search.isCurrent()) throw new Error("The diagram changed. Verify again to search this version.");
             progress(`Checking "${target.node.statement.name}" in the full diagram with KeY…`);
@@ -103,27 +95,6 @@ export class RepairService {
       })),
       take(1),
     );
-  }
-
-  /** A first assignment can establish an equality while preserving facts from entry.
-   * KeY checks both that implication and every downstream obligation before offering the edit.
-   */
-  private assignmentIntermediate(target: FailedRepairTarget): RepairProposal | undefined {
-    const step = target.node;
-    if (!(step instanceof CompositionStatementNode) || !(step.firstStatementNode instanceof SimpleStatementNode)) return;
-    const source = step.firstStatementNode.programStatement.value.condition;
-    const assignment = /^\s*([A-Za-z_$][\w$]*)\s*=(?!=)\s*([^;]+);\s*$/.exec(source);
-    if (!assignment) return;
-    const [, variable, expression] = assignment;
-    const entry = step.precondition.value.condition.trim();
-    const readsVariable = (text: string) => text.match(/[A-Za-z_$][\w$]*/g)?.includes(variable);
-    if (readsVariable(entry) || readsVariable(expression)) return;
-    const equality = `${variable} == (${expression.trim()})`;
-    const newValue = entry === "true" ? equality : `(${entry}) && ${equality}`;
-    const oldValue = step.intermediateCondition.value.condition;
-    if (normalize(oldValue) === normalize(newValue)) return;
-    return {field: "INTERMEDIATE_CONDITION", source: "assignment", index: null, oldValue, newValue, keyPreCheck: null,
-      reason: `The first assignment establishes the value of ${variable} and preserves the entry condition.`};
   }
 
   private checkCandidate(target: FailedRepairTarget, proposal: RepairProposal): Observable<boolean> {
