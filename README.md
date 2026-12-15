@@ -147,7 +147,7 @@ The development and production Compose configurations include a Python backend f
 
 The Strategist returns an algorithm name, a short rationale, optional alternatives, auxiliary variables and material restrictions, plus a recursive tree outline using WebCorC node types (`STATEMENT`, `COMPOSITION`, `SELECTION`, `REPETITION`, and `SKIP`). A `STATEMENT` node contains an abstract intent. Concrete assignment code, sequence conditions, selection guards, and loop conditions are left to the Proposer. The outline omits editor IDs, coordinates, and proof state.
 
-The Strategist proposal follows WebCorC's active light or dark theme.
+The prompt includes simplified outlines derived from the linear search and maximum element requests to illustrate the allowed node structure.
 
 Each completed proposal has **Accept plan** and **Redirect** actions. Accept records the user's approval without applying any tree changes or starting the Proposer. Redirect records the user's feedback and requests a fresh Strategist plan from the specification and that feedback only. The new proposal is added as a separate chronological timeline item.
 
