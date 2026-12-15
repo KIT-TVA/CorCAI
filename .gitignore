@@ -135,6 +135,11 @@ frontend/.angular
 # Data from docker production deployment
 data/
 
+# Local Compose credentials
+.env
+.env.*
+!.env.example
+
 frontend/yarn.lock
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).

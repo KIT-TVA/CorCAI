@@ -1,0 +1,115 @@
+<article class="strategy-card" [class.proposal-fullscreen]="isProposalFullscreen" aria-label="AI generated strategy proposal">
+  <header class="strategy-card-header">
+    <strong>/strategist · AI proposal</strong>
+    <span>{{ entry.providerLabel }}</span>
+    <button type="button" class="fullscreen-button"
+      [attr.aria-label]="isProposalFullscreen ? 'Close full-screen proposal' : 'Expand full proposal'"
+      [attr.title]="isProposalFullscreen ? 'Close full-screen proposal' : 'Expand full proposal'"
+      (click)="isProposalFullscreen = !isProposalFullscreen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        @if (isProposalFullscreen) {
+          <path d="M8 3v5H3 M16 3v5h5 M3 16h5v5 M21 16h-5v5" />
+        } @else {
+          <path d="M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5" />
+        }
+      </svg>
+    </button>
+  </header>
+
+  @if (entry.status === "pending") {
+    <p role="status">Planning strategy…</p>
+  } @else if (entry.status === "error") {
+    <p class="strategy-error" role="alert">{{ entry.error }}</p>
+  } @else if (entry.plan; as plan) {
+    <section class="strategy-summary" aria-label="Recommended algorithm">
+      <p class="strategy-evidence">Proposed by AI · Not verified by KeY</p>
+      <h3>{{ plan.algorithm }}</h3>
+      <p>{{ plan.rationale }}</p>
+    </section>
+
+    <section class="strategy-outline-section" [class.outline-fullscreen]="isOutlineFullscreen" aria-label="Refinement tree">
+      <div class="outline-heading">
+        <h4>Refinement tree</h4>
+        <button type="button" class="fullscreen-button"
+          [attr.aria-label]="isOutlineFullscreen ? 'Close full-screen refinement outline' : 'Expand refinement outline'"
+          [attr.title]="isOutlineFullscreen ? 'Close full-screen refinement outline' : 'Expand refinement outline'"
+          (click)="isOutlineFullscreen = !isOutlineFullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            @if (isOutlineFullscreen) {
+              <path d="M8 3v5H3 M16 3v5h5 M3 16h5v5 M21 16h-5v5" />
+            } @else {
+              <path d="M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5" />
+            }
+          </svg>
+        </button>
+      </div>
+      <div class="strategy-outline">
+        @for (row of outlineRows(plan.outline); track row.key) {
+          <div class="outline-row">
+            <span class="outline-guide" aria-hidden="true">{{ outlineGuide(row) }}</span>
+            <span class="outline-relation">{{ row.relation }}</span>
+            <code class="outline-type" [attr.data-rule-type]="row.node.type.toLowerCase()" tabindex="0" [attr.title]="ruleExplanation(row.node.type)" [attr.aria-label]="row.node.type + ': ' + ruleExplanation(row.node.type)">{{ row.node.type }}</code>
+            @if (row.node.type === 'STATEMENT') {
+              <span class="outline-statement">{{ row.node.abstractStatement }}</span>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    @if (plan.alternatives.length || plan.auxiliary_variables.length || plan.restrictions.length) {
+      <section class="strategy-details" aria-label="Additional strategy details">
+        <h4 class="details-heading">Additional details</h4>
+        @if (plan.alternatives.length) {
+          <div class="detail-group">
+            <h5>Alternatives</h5>
+            <ul>
+              @for (alternative of plan.alternatives; track $index) {
+                <li><span class="alternative-name">{{ alternative.algorithm }}</span> — {{ alternative.rationale }}</li>
+              }
+            </ul>
+          </div>
+        }
+
+        @if (plan.auxiliary_variables.length) {
+          <div class="detail-group">
+            <h5>Auxiliary variables</h5>
+            <p>{{ plan.auxiliary_variables.join(', ') }}</p>
+          </div>
+        }
+        @if (plan.restrictions.length) {
+          <div class="detail-group">
+            <h5>Restrictions</h5>
+            <ul>@for (item of plan.restrictions; track $index) { <li>{{ item }}</li> }</ul>
+          </div>
+        }
+      </section>
+    }
+
+    @if (entry.error) { <p class="strategy-error" role="alert">{{ entry.error }}</p> }
+    @if (entry.decision === 'accepted') {
+      <p class="strategy-decision" role="status">Plan accepted. No tree changes have been applied.</p>
+    } @else if (entry.decision === 'redirected') {
+      <p class="strategy-decision" role="status">Redirected; a new proposal was requested.</p>
+      @if (entry.redirectFeedback) { <p class="strategy-feedback">{{ entry.redirectFeedback }}</p> }
+    } @else if (!isRedirecting) {
+      <div class="strategy-actions">
+        <button type="button" (click)="accept.emit()">Accept plan</button>
+        <button type="button" (click)="isRedirecting = true">Redirect</button>
+      </div>
+    }
+    @if (isRedirecting && !entry.decision) {
+      <div class="redirect-form">
+        <label>
+          How should the plan change?
+          <textarea rows="3" maxlength="2000" [value]="feedback" (input)="onFeedbackInput($event)"></textarea>
+        </label>
+        <div class="strategy-actions">
+          <button type="button" [disabled]="!feedback.trim()" (click)="submitRedirect()">Request new proposal</button>
+          <button type="button" (click)="cancelRedirect()">Cancel</button>
+        </div>
+      </div>
+    }
+    <p class="strategy-decision">Proposal only; the refinement tree is unchanged.</p>
+  }
+</article>

@@ -9,6 +9,7 @@ import {
   LLMRequest,
   LLMResponse,
 } from "../ai-message";
+import { StrategistInvocationRequest, StrategistResponse } from "../agents/strategist/strategist.types";
 import { environment } from "../../../../environments/environment";
 
 /**
@@ -71,6 +72,14 @@ export class AiChatNetworkService {
           this._answer.next(response.text);
         }
       });
+  }
+
+  /** Run a Strategist request using only its typed specification payload. */
+  public requestStrategy(request: StrategistInvocationRequest): Observable<StrategistResponse> {
+    return this.http.post<StrategistResponse>(
+      environment.apiUrl + "/editor/strategist",
+      request,
+    );
   }
 
   public get answer(): Subject<string> {

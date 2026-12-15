@@ -32,6 +32,8 @@ services:
       - docker-compose.env
     environment:
       DEVELOPMENT: true
+      PYTHON_BACKEND_URL: http://python-backend:8001
+      KIT_AI_TOOLBOX_ACCESS_TOKEN: ${KIT_AI_TOOLBOX_ACCESS_TOKEN:-changeme}
     ports:
       - "8080:8080"
     develop:
@@ -47,6 +49,17 @@ services:
         condition: service_started
       mongo:
         condition: service_started
+
+  python-backend:
+    build:
+      context: agentic
+      dockerfile: Dockerfile
+    environment:
+      WEBCORC_LLM_GATEWAY_URL: http://webcorc-backend:8080/editor/askquestion
+    depends_on:
+      webcorc-backend:
+        condition: service_started
+    restart: unless-stopped
 
   webcorc-frontend:
     build:

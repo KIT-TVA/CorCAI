@@ -32,24 +32,32 @@
         @if (synthesisInProgress) {
             <div class="synthesis-overlay">Statements gets synthezied by AI.</div>
         }
-        @for (message of messages; track message.id) {
-            <p-message
-              [class]="getChatRole(message) + (getSynthesisProviderLabel(message) === 'System' ? ' system-message' : '') + (isApplicableSynthesisMessage(message) ? ' synthesis-clickable' : '')"
-              [severity]="getResponseType(message)"
-              (click)="applySynthesisMessage(message)"
-            >
-              <div class="synthesis-meta">
-                <span class="synthesis-provider">{{ getSynthesisProviderLabel(message) }}</span>
-                @if (message.isResponse && isApplicableSynthesisMessage(message) && getSynthesisStatementLabel(message)) {
-                  <span class="synthesis-statement">{{ getSynthesisStatementLabel(message) }}</span>
+        @for (entry of chatEntries; track entry.id) {
+            @if (entry.kind === 'strategist') {
+              <app-strategy-proposal-card
+                [entry]="entry"
+                (accept)="acceptStrategistEntry(entry.id)"
+                (redirect)="redirectStrategistEntry(entry.id, $event)"
+              />
+            } @else {
+              <p-message
+                [class]="getChatRole(entry.message) + (getSynthesisProviderLabel(entry.message) === 'System' ? ' system-message' : '') + (isApplicableSynthesisMessage(entry.message) ? ' synthesis-clickable' : '')"
+                [severity]="getResponseType(entry.message)"
+                (click)="applySynthesisMessage(entry.message)"
+              >
+                <div class="synthesis-meta">
+                  <span class="synthesis-provider">{{ getSynthesisProviderLabel(entry.message) }}</span>
+                  @if (entry.message.isResponse && isApplicableSynthesisMessage(entry.message) && getSynthesisStatementLabel(entry.message)) {
+                    <span class="synthesis-statement">{{ getSynthesisStatementLabel(entry.message) }}</span>
+                  }
+                </div>
+                @if (entry.message.isResponse && isApplicableSynthesisMessage(entry.message)) {
+                  <div class="synthesis-code">"{{entry.message.content}}"</div>
+                } @else {
+                  {{entry.message.content}}
                 }
-              </div>
-              @if (message.isResponse && isApplicableSynthesisMessage(message)) {
-                <div class="synthesis-code">"{{message.content}}"</div>
-              } @else {
-                {{message.content}}
-              }
-            </p-message>
+              </p-message>
+            }
         } @empty {
         }
     </div>

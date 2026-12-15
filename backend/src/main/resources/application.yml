@@ -46,6 +46,9 @@ openai.accessToken: '${OPENAI_ACCESS_TOKEN:changeme}'
 anthropic.accessToken: '${ANTHROPIC_ACCESS_TOKEN:changeme}'
 xai.accessToken: '${XAI_ACCESS_TOKEN:changeme}'
 google.accessToken: '${GOOGLE_ACCESS_TOKEN:changeme}'
+kitAiToolbox.accessToken: '${KIT_AI_TOOLBOX_ACCESS_TOKEN:changeme}'
+kitAiToolbox.baseUri: '${KIT_AI_TOOLBOX_BASE_URI:https://ki-toolbox.scc.kit.edu/api/v1}'
+micronaut.http.services.python-backend.url: '${PYTHON_BACKEND_URL:`http://localhost:8001`}'
 
 development: '${DEVELOPMENT:false}'
 

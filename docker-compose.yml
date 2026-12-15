@@ -21,10 +21,25 @@ services:
       context: backend
     env_file:
       - docker-compose.env
+    environment:
+      PYTHON_BACKEND_URL: http://python-backend:8001
+      KIT_AI_TOOLBOX_ACCESS_TOKEN: ${KIT_AI_TOOLBOX_ACCESS_TOKEN:-changeme}
     depends_on:
       rustfs:
         condition: service_started
       mongo:
+        condition: service_started
+    restart: always
+
+   python-backend:
+    image: ${PYTHON_BACKEND_IMAGE:-ghcr.io/kit-tva/webcorc-python-backend:latest}
+    build:
+      context: agentic
+      dockerfile: Dockerfile
+    environment:
+      WEBCORC_LLM_GATEWAY_URL: http://webcorc-backend:8080/editor/askquestion
+    depends_on:
+      webcorc-backend:
         condition: service_started
     restart: always
 

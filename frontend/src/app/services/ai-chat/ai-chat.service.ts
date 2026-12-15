@@ -1,10 +1,13 @@
-import { Injectable, inject } from "@angular/core";
+import { Injectable, inject, signal } from "@angular/core";
 import { AiMessage, LLMProviderType } from "./ai-message";
+import { ChatEntry } from "./chat-entry";
+import { StrategistInvocationRequest, StrategistEntry } from "./agents/strategist/strategist.types";
 import { ICondition } from "../../types/condition/condition";
 import { AiChatStorageService } from "./storage/ai-chat-storage.service";
 import { AiChatNetworkService } from "./network/ai-chat-network.service";
 import { IJavaVariable } from "../../types/JavaVariable";
 import { BehaviorSubject } from "rxjs";
+import { TreeService } from "../tree/tree.service";
 
 export interface LLMProviderOption {
   label: string;
@@ -13,6 +16,9 @@ export interface LLMProviderOption {
 }
 
 export const LLM_PROVIDERS: LLMProviderOption[] = [
+  { label: "KIT - Mistral Small 4", provider: "KIT_AI_TOOLBOX", model: "kit.mistral-small-4-119b-a8b" },
+  { label: "KIT - GPT-5.6 Terra", provider: "KIT_AI_TOOLBOX", model: "alias.medium-gpt" },
+  { label: "KIT - Claude Sonnet 5.5", provider: "KIT_AI_TOOLBOX", model: "alias.medium-claude" },
   { label: "GPT", provider: "OPENAI", model: "gpt-5.5" },
   { label: "Claude", provider: "ANTHROPIC", model: "claude-opus-4-7" },
   { label: "Grok", provider: "XAI", model: "grok-4.3" },
@@ -28,12 +34,14 @@ export const LLM_PROVIDERS: LLMProviderOption[] = [
 export class AiChatService {
   private storage = inject(AiChatStorageService);
   private network = inject(AiChatNetworkService);
+  private tree = inject(TreeService);
 
   private static readonly APPROX_MAX_TOKENS: number = 3800;
   private static readonly EXPLAIN_CONDITION_CONTENT_PROMPT =
     "In one sentence explain the following formal specification: ";
 
   private _messages: AiMessage[] = [];
+  private readonly _chatEntries = signal<ChatEntry[]>([]);
   private _freeId: number = 0;
   private _selectedProvider: LLMProviderOption = LLM_PROVIDERS[1];
   private _awaitingSynthesisResponse = false;
@@ -50,6 +58,7 @@ export class AiChatService {
 
   constructor() {
     this._messages = this.storage.readHistory();
+    this._chatEntries.set(this.storage.readEntries(this._messages));
     this._freeId = this._messages.length;
     this.network.answer.subscribe((answer) => {
       if (this._awaitingSynthesisResponse) {
@@ -112,6 +121,10 @@ export class AiChatService {
     getAnswer: boolean = true,
     label?: string,
   ): boolean {
+    if (getAnswer && content.trim() === "/strategist") {
+      this.runStrategist();
+      return true;
+    }
     const message = this.pushMessage(content, getAnswer);
     if (message && getAnswer) {
       // Mark messages with provided label or default to "User"
@@ -129,7 +142,6 @@ export class AiChatService {
     }
 
     const message = new AiMessage(this._freeId, content, !getAnswer);
-    this._freeId += 1;
 
     let sumOfTokens = 0;
     for (const _message of this._messages) {
@@ -140,8 +152,16 @@ export class AiChatService {
       return undefined;
     }
 
+    this._freeId += 1;
     this._messages.push(message);
     this.storage.persistHistory(this._messages);
+    const chatEntries = [...this._chatEntries(), {
+      kind: "message",
+      id: `message-${message.id}`,
+      message,
+    } satisfies ChatEntry];
+    this._chatEntries.set(chatEntries);
+    this.storage.persistEntries(chatEntries);
     if (getAnswer) {
       this.network.sendHistory(
         this._messages,
@@ -152,9 +172,100 @@ export class AiChatService {
     return message;
   }
 
+  private runStrategist(userFeedback?: string): void {
+    const root = this.tree.rootFormula?.statement;
+    const precondition = root?.preCondition.condition.trim() ?? "";
+    const postcondition = root?.postCondition.condition.trim() ?? "";
+    const pendingEntry: StrategistEntry = {
+      kind: "strategist",
+      id: `strategy-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      status: "pending",
+      providerLabel: this._selectedProvider.label,
+    };
+    let chatEntries = [...this._chatEntries(), pendingEntry];
+    this._chatEntries.set(chatEntries);
+    this.storage.persistEntries(chatEntries);
+
+    if (!precondition || !postcondition) {
+      pendingEntry.status = "error";
+      pendingEntry.error = "Add a root precondition and postcondition before requesting a strategy.";
+      this.storage.persistEntries(chatEntries);
+      this._chatEntries.set([...chatEntries]);
+      return;
+    }
+
+    const request: StrategistInvocationRequest = {
+      agent_input: {
+        specification: {
+          precondition,
+          postcondition,
+          variables: (this.tree.rootFormula?.javaVariables ?? []).map((variable) => ({
+            declaration: variable.name,
+            kind: variable.kind,
+          })),
+          global_conditions: (this.tree.rootFormula?.globalConditions ?? []).map(
+            (condition) => condition.condition,
+          ),
+        },
+        ...(userFeedback ? { user_feedback: userFeedback } : {}),
+      },
+      model_selection: {
+        provider: this._selectedProvider.provider,
+        model: this._selectedProvider.model,
+      },
+    };
+
+    this.network.requestStrategy(request).subscribe({
+      next: (response) => {
+        pendingEntry.status = "complete";
+        pendingEntry.plan = response.plan;
+        chatEntries = [...this._chatEntries()];
+        this.storage.persistEntries(chatEntries);
+        this._chatEntries.set(chatEntries);
+      },
+      error: () => {
+        pendingEntry.status = "error";
+        pendingEntry.error = "The Strategist could not create a plan. Check service availability and try again.";
+        chatEntries = [...this._chatEntries()];
+        this.storage.persistEntries(chatEntries);
+        this._chatEntries.set(chatEntries);
+      },
+    });
+  }
+
+  public acceptStrategistEntry(entryId: string): void {
+    this.updateStrategistEntry(entryId, { decision: "accepted" });
+  }
+
+  public redirectStrategistEntry(entryId: string, feedback: string): void {
+    const userFeedback = feedback.trim();
+    if (!userFeedback) return;
+
+    this.updateStrategistEntry(entryId, {
+      decision: "redirected",
+      redirectFeedback: userFeedback,
+    });
+    this.runStrategist(userFeedback);
+  }
+
+  private updateStrategistEntry(
+    entryId: string,
+    update: Partial<StrategistEntry>,
+  ): void {
+    const chatEntries = this._chatEntries().map((entry) =>
+      entry.kind === "strategist" && entry.id === entryId
+        ? { ...entry, ...update }
+        : entry,
+    );
+    this._chatEntries.set(chatEntries);
+    this.storage.persistEntries(chatEntries);
+  }
+
   public deleteHistory(): void {
     this._messages = [];
     this.storage.persistHistory([]);
+    this._chatEntries.set([]);
+    this.storage.clearEntries();
     this._freeId = 0;
     this._synthesisResponseIds.clear();
     this._synthesisRawByMessageId.clear();
@@ -303,6 +414,10 @@ Now solve this synthesis task JSON:`;
 
   public get messages() {
     return this._messages;
+  }
+
+  public get chatEntries(): ChatEntry[] {
+    return this._chatEntries();
   }
 
   public get selectedProvider(): LLMProviderOption {

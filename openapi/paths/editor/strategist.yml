@@ -1,0 +1,23 @@
+post:
+  summary: Suggest a CbC construction strategy
+  operationId: suggestStrategy
+  description: Creates a stateless, schema-validated strategy proposal from the supplied root specification. An optional user_feedback field supports a redirected run without sending chat history or the earlier proposal. The proposal does not modify the refinement tree.
+  tags:
+    - Editor
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../../webcorc.yml#/components/schemas/StrategistRequest'
+  responses:
+    '200':
+      description: Strategy proposal
+      content:
+        application/json:
+          schema:
+            $ref: '../../webcorc.yml#/components/schemas/StrategistResponse'
+    '400':
+      description: Invalid strategy request
+    '500':
+      description: Strategist or selected model unavailable

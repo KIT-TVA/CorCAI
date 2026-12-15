@@ -33,6 +33,8 @@ import { Button } from "@openng/optimus-ui/button";
 import { Textarea } from "@openng/optimus-ui/textarea";
 import { Menu } from "@openng/optimus-ui/menu";
 import { MenuItem } from "@openng/optimus-ui/api";
+import { StrategyProposalCardComponent } from "./agents/strategist/strategy-proposal-card.component";
+import { ChatEntry } from "../../services/ai-chat/chat-entry";
 
 /**
  * Component for showing a dialog between user and the llm chat defined in the backend.
@@ -57,6 +59,7 @@ import { MenuItem } from "@openng/optimus-ui/api";
     Button,
     Textarea,
     Menu,
+    StrategyProposalCardComponent,
   ],
   templateUrl: "./ai-chat.component.html",
   standalone: true,
@@ -72,7 +75,7 @@ export class AiChatComponent implements AfterViewChecked {
   private _questionGroup: FormGroup = this.fb.group({
     question: "",
   });
-  private _lastMessageCount = 0;
+  private _lastEntriesSignature = "";
 
   modelMenuItems: MenuItem[] = LLM_PROVIDERS.map((p) => ({
     label: p.label,
@@ -88,9 +91,13 @@ export class AiChatComponent implements AfterViewChecked {
     this._chatservice = aichatservice;
   }
 
+  /** Scroll to the bottom when an entry is added or a Strategist entry changes status. */
   ngAfterViewChecked(): void {
-    if (this.messages.length !== this._lastMessageCount) {
-      this._lastMessageCount = this.messages.length;
+    const signature = this.chatEntries
+      .map((entry) => entry.kind === "strategist" ? `${entry.id}:${entry.status}` : entry.id)
+      .join("|");
+    if (signature !== this._lastEntriesSignature) {
+      this._lastEntriesSignature = signature;
       this.scrollToBottom();
     }
   }
@@ -120,6 +127,14 @@ export class AiChatComponent implements AfterViewChecked {
     this._chatservice.deleteHistory();
   }
 
+  public acceptStrategistEntry(entryId: string): void {
+    this._chatservice.acceptStrategistEntry(entryId);
+  }
+
+  public redirectStrategistEntry(entryId: string, feedback: string): void {
+    this._chatservice.redirectStrategistEntry(entryId, feedback);
+  }
+
   public getResponseType(message: AiMessage): "info" | "secondary" {
     return message.isResponse ? "secondary" : "info";
   }
@@ -130,6 +145,10 @@ export class AiChatComponent implements AfterViewChecked {
 
   public get messages(): AiMessage[] {
     return this._chatservice.messages;
+  }
+
+  public get chatEntries(): ChatEntry[] {
+    return this._chatservice.chatEntries;
   }
 
   public isApplicableSynthesisMessage(message: AiMessage): boolean {

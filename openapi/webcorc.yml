@@ -28,6 +28,126 @@ paths:
 
   /editor/verify:
      $ref: './paths/editor/verify.yml'
+
+  /editor/strategist:
+    $ref: './paths/editor/strategist.yml'
         
   /editor/jobs/{id}:
     $ref: './paths/editor/jobs.yml'
+
+components:
+  schemas:
+    StrategistRequest:
+      type: object
+      required: [agent_input, model_selection]
+      additionalProperties: false
+      properties:
+        agent_input:
+          type: object
+          required: [specification]
+          additionalProperties: false
+          properties:
+            specification:
+              type: object
+              required: [precondition, postcondition, variables, global_conditions]
+              additionalProperties: false
+              properties:
+                precondition:
+                  type: string
+                postcondition:
+                  type: string
+                variables:
+                  type: array
+                  items:
+                    type: object
+                    required: [declaration, kind]
+                    properties:
+                      declaration:
+                        type: string
+                      kind:
+                        type: string
+                global_conditions:
+                  type: array
+                  items:
+                    type: string
+            user_feedback:
+              type: string
+              maxLength: 2000
+        model_selection:
+          type: object
+          required: [provider, model]
+          additionalProperties: false
+          properties:
+            provider:
+              type: string
+              enum: [OPENAI, ANTHROPIC, XAI, GOOGLE, KIT_AI_TOOLBOX]
+            model:
+              type: string
+    StrategyOutlineNode:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [STATEMENT, COMPOSITION, SELECTION, REPETITION, SKIP]
+        abstractStatement:
+          type: string
+          maxLength: 300
+          description: Abstract intent for a STATEMENT leaf only; never executable Java code.
+        firstStatement:
+          $ref: '#/components/schemas/StrategyOutlineNode'
+        secondStatement:
+          $ref: '#/components/schemas/StrategyOutlineNode'
+        commands:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/StrategyOutlineNode'
+        loopStatement:
+          $ref: '#/components/schemas/StrategyOutlineNode'
+      description: Recursive, proposal-only tree shape. Concrete rule parameters and verification state are omitted.
+    StrategyAlternative:
+      type: object
+      additionalProperties: false
+      required: [algorithm, rationale]
+      properties:
+        algorithm:
+          type: string
+        rationale:
+          type: string
+          maxLength: 300
+    StrategyPlan:
+      type: object
+      additionalProperties: false
+      required: [algorithm, rationale, alternatives, outline, auxiliary_variables, restrictions]
+      properties:
+        algorithm:
+          type: string
+          maxLength: 300
+        rationale:
+          type: string
+          maxLength: 500
+        alternatives:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/StrategyAlternative'
+        outline:
+          $ref: '#/components/schemas/StrategyOutlineNode'
+        auxiliary_variables:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+        restrictions:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+    StrategistResponse:
+      type: object
+      required: [plan]
+      properties:
+        plan:
+          $ref: '#/components/schemas/StrategyPlan'

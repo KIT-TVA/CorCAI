@@ -52,6 +52,7 @@ For more in-depth information on the concepts, visit the [CorC Wiki](https://kit
 - **Verification**: [KeY 3.0.0](https://www.key-project.org/)
 - **Database**: MongoDB
 - **Build Tool**: Maven
+- **Agent services**: Python 3.12 with FastAPI
 
 ### Infrastructure
 - **Containerization**: Docker & Docker Compose
@@ -88,7 +89,8 @@ The easiest way to get up and running is with Docker Compose. This will spin up 
 
 3.  **Access the application:**
     Open your browser and navigate to `http://localhost:4200`.
-> **Note**: For the AI-Features to work, you'll need to also add your OpenAPI key to the docker-compose.env
+> **Note**: AI features require a configured model provider. See [AI features](#ai-features) for KIT AI-Toolbox setup.
+
 ### Option 2: Manual Development Setup
 
 If you prefer to run services individually for debugging or native performance:
@@ -125,11 +127,40 @@ The frontend provides the user interface.
 
 ---
 
+## AI features
+
+### KIT AI-Toolbox models
+
+The three KIT AI-Toolbox models appear first in the model menu. KIT GPT-5.6 Terra (`alias.medium-gpt`) is selected by default.
+
+To enable KIT models, add the following to a `.env` file next to the Compose files:
+
+```dotenv
+KIT_AI_TOOLBOX_ACCESS_TOKEN='your-token'
+```
+
+Compose passes the token to the Java backend. The local `.env` file is ignored by Git. After changing it, recreate the backend container with `docker compose -f docker-compose.dev.yml up -d --force-recreate webcorc-backend` (or `docker compose up -d --force-recreate webcorc-backend` for production). A shell variable of the same name takes precedence over `.env`.
+
+### Strategist
+
+The development and production Compose configurations include a Python backend for the stateless Strategist workflow. In the AI chat, enter `/strategist` to request a plan from the root precondition and postcondition, declared variables, global conditions, and the currently selected model. The proposal appears as a separate item in the chat timeline. It leaves the refinement tree and ordinary LLM chat history unchanged.
+
+The Strategist returns an algorithm name, a short rationale, optional alternatives, auxiliary variables and material restrictions, plus a recursive tree outline using WebCorC node types (`STATEMENT`, `COMPOSITION`, `SELECTION`, `REPETITION`, and `SKIP`). A `STATEMENT` node contains an abstract intent. Concrete assignment code, sequence conditions, selection guards, and loop conditions are left to the Proposer. The outline omits editor IDs, coordinates, and proof state.
+
+The Strategist proposal follows WebCorC's active light or dark theme.
+
+Each completed proposal has **Accept plan** and **Redirect** actions. Accept records the user's approval without applying any tree changes or starting the Proposer. Redirect records the user's feedback and requests a fresh Strategist plan from the specification and that feedback only. The new proposal is added as a separate chronological timeline item.
+
+The Python backend calls the Java `/editor/askquestion` endpoint for model access. The Strategist sends its instructions with the user message and validates the response against its typed schema before returning it.
+
+---
+
 ## 📂 Project Structure
 
 ```
 WebCorC/
 ├── backend/            # Micronaut Java API
+├── agentic/            # Python agent orchestration API
 ├── frontend/           # Angular Single Page Application
 ├── config/             # Project-wide configurations (e.g., checkstyle)
 ├── data/               # Persistent data storage (MongoDB, logs)
