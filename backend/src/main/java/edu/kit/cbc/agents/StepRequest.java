@@ -31,6 +31,7 @@ import java.util.List;
  * @param globalConditions global conditions of the diagram (read-only for the Repairer)
  * @param proofResults KeY results of the last verification of this step
  * @param diagnosis optional Diagnoser result (plain text) that the Repairer can use, otherwise null
+ * @param projectId optional project id, so KeY checks can load the project's predicate files
  */
 @Serdeable
 public record StepRequest(
@@ -49,7 +50,8 @@ public record StepRequest(
     @Size(max = 100) List<JavaVariable> javaVariables,
     @Size(max = 50) List<@Size(max = MAX_TEXT) String> globalConditions,
     @Size(max = 10) List<ProofResult> proofResults,
-    @Size(max = MAX_TEXT) String diagnosis
+    @Size(max = MAX_TEXT) String diagnosis,
+    @Size(max = 100) String projectId
 ) {
     /** Upper bound for a single condition or code text, keeps prompts small. */
     public static final int MAX_TEXT = 2000;

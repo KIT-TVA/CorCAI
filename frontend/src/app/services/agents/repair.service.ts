@@ -16,6 +16,11 @@ import { RepetitionStatementNode } from "../../types/statements/nodes/repetition
 import { SelectionStatementNode } from "../../types/statements/nodes/selection-statement-node";
 import { SimpleStatementNode } from "../../types/statements/nodes/simple-statement-node";
 import { LLM_PROVIDERS, LLMProviderOption } from "../ai-chat/ai-chat.service";
+import {
+  detectSpecificationChange,
+  hasOwnFailedCheck,
+  SpecificationChange,
+} from "../../types/specification-change";
 import { ProjectService } from "../project/project.service";
 import { NetworkJobService } from "../tree/network/network-job.service";
 import { TreeService } from "../tree/tree.service";
@@ -87,6 +92,17 @@ export class RepairService {
     );
   }
 
+  /**
+   * Detects "this step was proven before, now only its pre/postcondition changed and it fails".
+   * In that case a code repair cannot help, and the user should be told clearly.
+   */
+  public specificationChange(node: AbstractStatementNode): SpecificationChange | null {
+    node.finalize();
+    return hasOwnFailedCheck(node.statement)
+      ? detectSpecificationChange(node.statement)
+      : null;
+  }
+
   /** Collects everything an agent needs about one step from the editor. */
   public buildRequest(node: AbstractStatementNode): StepRequest {
     const provider = this.agentProvider;
@@ -102,6 +118,7 @@ export class RepairService {
       ),
       globalConditions: this.treeService.conditions.map((c) => c.condition),
       proofResults: node.statement.proofResults ?? [],
+      projectId: this.projectService.projectId,
     };
     if (node instanceof SimpleStatementNode) {
       request.programStatement = node.programStatement.getValue().condition;

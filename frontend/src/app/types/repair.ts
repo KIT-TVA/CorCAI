@@ -39,6 +39,8 @@ export interface StepRequest {
   proofResults: IProofResult[];
   /** Optional Diagnoser result that the Repairer uses to target its proposals. */
   diagnosis?: string;
+  /** Project id, so the KeY pre-check can load the project's predicates (e.g. partSort). */
+  projectId?: string;
 }
 
 /** KeY's verdict on a proposal before approval. A real KeY result, not AI output. */
@@ -70,6 +72,8 @@ export interface RepairResponse {
   proposals: RepairProposal[];
   rejected: RejectedProposal[];
   message: string | null;
+  /** The AI's explanation why no change to this step can work because the pre/postcondition is the problem. */
+  specificationProblem: string | null;
   aiGenerated: boolean;
 }
 

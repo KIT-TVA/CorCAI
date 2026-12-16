@@ -25,10 +25,15 @@ public final class RepairPromptBuilder {
         - Use lowercase true and false.
         - If a <diagnosis> is given, use it to target your repairs.
         - Give up to 3 proposals, best first. Each needs a short reason (one or two sentences, plain language).
+        - Do not invent changes that cannot work. If NO change to the allowed fields can make the check pass, because \
+        the postcondition cannot be reached from the precondition (for example, the pre- or postcondition was changed \
+        by mistake), return no proposals and explain this in "specificationProblem" (one or two plain sentences). \
+        Otherwise set "specificationProblem" to null.
         - %s
 
         Answer with JSON only, no other text:
-        {"proposals": [{"field": "<FIELD>", "index": <guard index or null>, "newValue": "<new text>", "reason": "<why>"}]}
+        {"proposals": [{"field": "<FIELD>", "index": <guard index or null>, "newValue": "<new text>", "reason": "<why>"}], \
+        "specificationProblem": null}
 
         """;
 

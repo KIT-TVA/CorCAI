@@ -35,8 +35,10 @@ public final class RepairProposalValidator {
      *
      * @param accepted proposals that passed all checks
      * @param rejected proposals that failed, with reasons
+     * @param specificationProblem the AI's note that no allowed change can work because the pre- or postcondition
+     *                             is the problem, or null
      */
-    public record Outcome(List<RepairProposal> accepted, List<RejectedProposal> rejected) {
+    public record Outcome(List<RepairProposal> accepted, List<RejectedProposal> rejected, String specificationProblem) {
     }
 
     /**
@@ -50,16 +52,20 @@ public final class RepairProposalValidator {
         List<RepairProposal> accepted = new ArrayList<>();
         List<RejectedProposal> rejected = new ArrayList<>();
 
-        JsonNode proposals;
+        JsonNode answer;
         try {
-            proposals = mapper.readTree(LlmJson.extractObject(llmAnswer)).path("proposals");
+            answer = mapper.readTree(LlmJson.extractObject(llmAnswer));
         } catch (JsonProcessingException | IllegalArgumentException e) {
             rejected.add(new RejectedProposal(null, null, "The AI answer was not valid JSON."));
-            return new Outcome(accepted, rejected);
+            return new Outcome(accepted, rejected, null);
         }
+        String specificationProblem = specificationProblem(answer);
+        JsonNode proposals = answer.path("proposals");
         if (!proposals.isArray()) {
-            rejected.add(new RejectedProposal(null, null, "The AI answer contained no list of proposals."));
-            return new Outcome(accepted, rejected);
+            if (specificationProblem == null) {
+                rejected.add(new RejectedProposal(null, null, "The AI answer contained no list of proposals."));
+            }
+            return new Outcome(accepted, rejected, specificationProblem);
         }
 
         List<RepairableField> allowed = RepairableField.allowedFor(request.statementType());
@@ -84,7 +90,16 @@ public final class RepairProposalValidator {
             accepted.add(new RepairProposal(field, index, request.currentValue(field, index), newValue,
                 shorten(candidate.path("reason").asText("").strip()), null));
         }
-        return new Outcome(accepted, rejected);
+        return new Outcome(accepted, rejected, specificationProblem);
+    }
+
+    /** Reads the optional "specificationProblem" note; blank or "null" means there is none. */
+    private static String specificationProblem(JsonNode answer) {
+        JsonNode note = answer.path("specificationProblem");
+        if (!note.isTextual() || note.asText().isBlank() || note.asText().strip().equalsIgnoreCase("null")) {
+            return null;
+        }
+        return shorten(note.asText().strip());
     }
 
     /** Returns why the candidate must be rejected, or null if it passes all checks. */

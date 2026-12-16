@@ -122,6 +122,9 @@ export class CbcFormulaMapperService {
     if (imported && statement.proofResults) {
       imported.proofResults = statement.proofResults;
     }
+    if (imported && statement.lastProven) {
+      imported.lastProven = statement.lastProven;
+    }
     return imported;
   }
 

@@ -22,8 +22,13 @@ import {
 import { formatOpenGoal } from "../../types/proof-result";
 import { Diagnosis, diagnosisAsText } from "../../types/diagnosis";
 import { agentErrorMessage } from "../../services/agents/agent-error";
+import {
+  describeSpecificationChange,
+  SpecificationChange,
+  specificationChangeTitle,
+} from "../../types/specification-change";
 
-type Phase = "loading" | "proposals" | "error" | "verifying" | "done";
+type Phase = "specChange" | "loading" | "proposals" | "error" | "verifying" | "done";
 
 /** Shown proposal with its edit state. */
 interface ProposalView {
@@ -71,12 +76,29 @@ export class RepairPanelComponent implements OnInit, OnDestroy {
   protected readonly errorText = signal<string>("");
   protected readonly elapsedSeconds = signal(0);
   protected readonly modelLabel = this.repairService.modelLabel;
+  /** Set when the step fails only because its pre/postcondition changed since it was last proven. */
+  protected readonly specChange = this.repairService.specificationChange(this.node);
+  /** The AI's note that the pre/postcondition, not the step, is the problem. */
+  protected readonly specificationProblem = signal<string | null>(null);
 
   private request?: Subscription;
   private timer?: ReturnType<typeof setInterval>;
 
   ngOnInit(): void {
+    if (this.specChange) {
+      // A code repair cannot fix a changed pre/postcondition: tell the user clearly instead of asking the AI.
+      this.phase.set("specChange");
+      return;
+    }
     this.askRepairer();
+  }
+
+  protected specChangeTitle(change: SpecificationChange): string {
+    return specificationChangeTitle(change);
+  }
+
+  protected specChangeText(change: SpecificationChange): string {
+    return describeSpecificationChange(change);
   }
 
   ngOnDestroy(): void {
@@ -101,6 +123,7 @@ export class RepairPanelComponent implements OnInit, OnDestroy {
         );
         this.rejected.set(response.rejected);
         this.notice.set(response.message);
+        this.specificationProblem.set(response.specificationProblem);
         this.phase.set("proposals");
       },
       error: (error: HttpErrorResponse) => {

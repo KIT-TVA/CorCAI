@@ -10,7 +10,11 @@ import edu.kit.cbc.common.corc.cbcmodel.JavaVariableKind;
 import edu.kit.cbc.common.corc.cbcmodel.StatementType;
 import edu.kit.cbc.common.corc.proof.ProofObligation;
 import edu.kit.cbc.common.corc.proof.ProofResult;
+import edu.kit.cbc.editor.llm.LLMClient;
+import edu.kit.cbc.editor.llm.LLMClientRegistry;
 import edu.kit.cbc.editor.llm.LLMProvider;
+import edu.kit.cbc.editor.llm.LLMQueryDto;
+import edu.kit.cbc.editor.llm.LLMResponse;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +28,7 @@ class RepairProposalValidatorTest {
             "i >= 0", "j > 2", "j = i + 1;", null, null, null, null, null,
             List.of(new JavaVariable("int i", JavaVariableKind.LOCAL), new JavaVariable("int j", JavaVariableKind.LOCAL)),
             List.of(),
-            List.of(ProofResult.failed(ProofObligation.STATEMENT_CORRECTNESS, List.of("i <= 1, i >= 0, wellFormed(heap) ==>"), 1)), null);
+            List.of(ProofResult.failed(ProofObligation.STATEMENT_CORRECTNESS, List.of("i <= 1, i >= 0, wellFormed(heap) ==>"), 1)), null, null);
     }
 
     private static StepRequest loop() {
@@ -33,7 +37,7 @@ class RepairProposalValidatorTest {
             "i < n", "s == i * (i + 1) / 2", "n - i",
             List.of(new JavaVariable("int i", JavaVariableKind.LOCAL), new JavaVariable("int n", JavaVariableKind.LOCAL),
                 new JavaVariable("int s", JavaVariableKind.LOCAL)),
-            List.of(), List.of(), null);
+            List.of(), List.of(), null, null);
     }
 
     @Test
@@ -157,5 +161,49 @@ class RepairProposalValidatorTest {
     @Test
     void skipHasNothingToRepair() {
         assertTrue(RepairableField.allowedFor(StatementType.SKIP).isEmpty());
+    }
+
+    @Test
+    void readsSpecificationProblemInsteadOfInventedFixes() {
+        var outcome = validator.validate(
+            "{\"proposals\": [], \"specificationProblem\": \"The postcondition partSort(A, j) cannot be reached.\"}",
+            assignment());
+
+        assertTrue(outcome.accepted().isEmpty());
+        assertTrue(outcome.rejected().isEmpty(), "an empty list with a reason is a valid answer");
+        assertEquals("The postcondition partSort(A, j) cannot be reached.", outcome.specificationProblem());
+    }
+
+    @Test
+    void nullSpecificationProblemMeansNone() {
+        var outcome = validator.validate(
+            "{\"proposals\": [{\"field\": \"PROGRAM_STATEMENT\", \"newValue\": \"j = i + 3;\", \"reason\": \"ok\"}], "
+                + "\"specificationProblem\": null}",
+            assignment());
+
+        assertNull(outcome.specificationProblem());
+        assertEquals(1, outcome.accepted().size());
+    }
+
+    @Test
+    void agentReportsSpecificationProblemWithoutCallingKeY() {
+        LLMClient llm = new LLMClient() {
+            @Override
+            public LLMProvider getProvider() {
+                return LLMProvider.KIT;
+            }
+
+            @Override
+            public LLMResponse sendQuery(LLMQueryDto query) {
+                return new LLMResponse("{\"proposals\": [], \"specificationProblem\": \"The postcondition is unreachable.\"}");
+            }
+        };
+        RepairerAgent agent = new RepairerAgent(new LLMClientRegistry(List.of(llm)), new ProposalPreChecker(5, null));
+
+        RepairResponse response = agent.repair(assignment());
+
+        assertTrue(response.proposals().isEmpty());
+        assertEquals(RepairerAgent.SPECIFICATION_PROBLEM, response.message());
+        assertEquals("The postcondition is unreachable.", response.specificationProblem());
     }
 }

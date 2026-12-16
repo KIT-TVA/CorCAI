@@ -13,6 +13,13 @@ import {
   describeObligation,
   formatOpenGoal,
 } from "../../../types/proof-result";
+import {
+  describeSpecificationChange,
+  detectSpecificationChange,
+  hasOwnFailedCheck,
+  snapshotOf,
+  specificationChangeTitle,
+} from "../../../types/specification-change";
 
 /**
  * Service to distribute the verification result from the http response to the tree service.
@@ -94,6 +101,29 @@ export class VerificationService {
     }
   }
 
+  /**
+   * Remembers the conditions of a proven step. If the step fails later only because its pre- or postcondition
+   * was changed (its own parts are unchanged), says so clearly instead of leaving the user with a bare "failed".
+   */
+  private rememberProof(group: ConsoleLogGroup, stmt: IAbstractStatement) {
+    if (stmt.isProven) {
+      stmt.lastProven = snapshotOf(stmt);
+      return;
+    }
+    if (!hasOwnFailedCheck(stmt)) {
+      return;
+    }
+    const change = detectSpecificationChange(stmt);
+    if (change) {
+      group.lines.push(
+        new ConsoleInfoLine(
+          `"${stmt.name}": ${specificationChangeTitle(change)}. ${describeSpecificationChange(change)}`,
+          "pi pi-exclamation-triangle",
+        ),
+      );
+    }
+  }
+
   public async next(
     group: ConsoleLogGroup,
     formula: LocalCBCFormula,
@@ -111,6 +141,7 @@ export class VerificationService {
         stmt.isProven = newStatements[index]?.isProven;
         stmt.nodeState = newStatements[index]?.isProven ? "verified" : "failed";
         stmt.proofResults = newStatements[index]?.proofResults ?? [];
+        this.rememberProof(group, stmt);
       });
       if (
         (currentFormula as LocalCBCFormula).statement &&
@@ -176,6 +207,7 @@ export class VerificationService {
           stmt.isProven = proven;
           stmt.nodeState = proven ? "verified" : "failed";
           stmt.proofResults = newStatements[i]?.proofResults ?? [];
+          this.rememberProof(group, stmt);
       });
 
       if (

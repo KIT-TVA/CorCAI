@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Timeout;
 /** Runs real KeY proofs on repair proposals. */
 class ProposalPreCheckerIT {
 
-    private final ProposalPreChecker preChecker = new ProposalPreChecker(60);
+    private final ProposalPreChecker preChecker = new ProposalPreChecker(60, null);
 
     private static List<JavaVariable> ints(String... names) {
         return java.util.Arrays.stream(names).map(n -> new JavaVariable("int " + n, JavaVariableKind.LOCAL)).toList();
@@ -27,7 +27,7 @@ class ProposalPreCheckerIT {
 
     private static StepRequest assignment() {
         return new StepRequest(LLMProvider.KIT, "m", "Assignment", StatementType.STATEMENT,
-            "i >= 0", "j > 2", "j = i + 1;", null, null, null, null, null, ints("i", "j"), List.of(), List.of(), null);
+            "i >= 0", "j > 2", "j = i + 1;", null, null, null, null, null, ints("i", "j"), List.of(), List.of(), null, null);
     }
 
     @Test
@@ -44,7 +44,7 @@ class ProposalPreCheckerIT {
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
     void selectionGuardsMustCoverThePrecondition() {
         StepRequest selection = new StepRequest(LLMProvider.KIT, "m", "Selection", StatementType.SELECTION,
-            "i >= 0", "j > 0", null, null, List.of("i > 0", "i < 0"), null, null, null, ints("i", "j"), List.of(), List.of(), null);
+            "i >= 0", "j > 0", null, null, List.of("i > 0", "i < 0"), null, null, null, ints("i", "j"), List.of(), List.of(), null, null);
 
         KeyPreCheck gap = preChecker.check(selection, proposal(RepairableField.GUARD, 1, "i > 5"));
         KeyPreCheck covered = preChecker.check(selection, proposal(RepairableField.GUARD, 1, "i == 0"));
@@ -58,7 +58,7 @@ class ProposalPreCheckerIT {
     void loopInvariantIsCheckedAgainstPreAndPost() {
         StepRequest loop = new StepRequest(LLMProvider.KIT, "m", "Loop", StatementType.REPETITION,
             "n >= 0 && i == 0 && s == 0", "s == n * (n + 1) / 2", null, null, null,
-            "i < n", "s == i * (i + 1) / 2", "n - i", ints("i", "n", "s"), List.of(), List.of(), null);
+            "i < n", "s == i * (i + 1) / 2", "n - i", ints("i", "n", "s"), List.of(), List.of(), null, null);
 
         KeyPreCheck missingBound = preChecker.check(loop, proposal(RepairableField.INVARIANT, null, "s == i * (i + 1) / 2 && i >= 0"));
         KeyPreCheck withBound = preChecker.check(loop, proposal(RepairableField.INVARIANT, null, "s == i * (i + 1) / 2 && i <= n"));
@@ -70,7 +70,7 @@ class ProposalPreCheckerIT {
     @Test
     void variantIsNotCheckedBeforeApproval() {
         StepRequest loop = new StepRequest(LLMProvider.KIT, "m", "Loop", StatementType.REPETITION,
-            "i == 0", "i == n", null, null, null, "i < n", "i <= n", "n - i", ints("i", "n"), List.of(), List.of(), null);
+            "i == 0", "i == n", null, null, null, "i < n", "i <= n", "n - i", ints("i", "n"), List.of(), List.of(), null, null);
 
         assertEquals(PreCheckStatus.NOT_CHECKED,
             preChecker.check(loop, proposal(RepairableField.VARIANT, null, "n - i + 1")).status());

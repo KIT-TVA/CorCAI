@@ -37,6 +37,8 @@ class ProofResultsJsonTest {
 
         String json = mapper.writeValueAsString(statement);
 
-        assertTrue(json.contains("\"proofResults\":[{\"obligation\":\"STATEMENT_CORRECTNESS\""), json);
+        assertTrue(json.contains("\"proofResults\":[{"), json);
+        assertTrue(json.contains("\"obligation\":\"STATEMENT_CORRECTNESS\""), json);
+        assertTrue(json.contains("\"status\":\"PROVEN\""), json);
     }
 }

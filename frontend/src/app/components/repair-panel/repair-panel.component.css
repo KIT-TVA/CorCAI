@@ -131,3 +131,19 @@
   border-radius: 0.5rem;
   background: var(--p-content-hover-background);
 }
+
+/* "Pre/postcondition changed" notice: a WebCorC fact, not AI output */
+.spec-change {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid #f59e0b;
+  border-left-width: 4px;
+  border-radius: 0.75rem;
+}
+
+.spec-change-title {
+  font-weight: 600;
+  color: #f59e0b;
+}

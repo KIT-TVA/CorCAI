@@ -1,4 +1,26 @@
 <div class="repair-panel">
+  @if (specChange; as change) {
+    <div class="spec-change">
+      <div class="spec-change-title">
+        <i class="pi pi-exclamation-triangle"></i> {{ specChangeTitle(change) }}
+      </div>
+      <div>{{ specChangeText(change) }}</div>
+      @if (change.postChanged) {
+        <div class="diff">
+          <div class="diff-old"><span class="diff-sign">−</span>{{ change.oldPost }}</div>
+          <div class="diff-new"><span class="diff-sign">+</span>{{ change.newPost }}</div>
+        </div>
+      }
+      @if (change.preChanged) {
+        <div class="diff">
+          <div class="diff-old"><span class="diff-sign">−</span>{{ change.oldPre }}</div>
+          <div class="diff-new"><span class="diff-sign">+</span>{{ change.newPre }}</div>
+        </div>
+      }
+      <small class="muted">Detected by WebCorC from KeY's earlier proof (no AI).</small>
+    </div>
+  }
+
   @if (keyFacts.length > 0) {
     <div class="key-note key-note--failed">
       <span class="key-label"><i class="pi pi-lock"></i> KeY</span>
@@ -77,6 +99,13 @@
             </small>
           }
         </div>
+
+        @if (blamesSpecification(d) && !specChange) {
+          <p-message severity="warn" icon="pi pi-exclamation-triangle">
+            The {{ d.culprit === "PRECONDITION" ? "precondition" : "postcondition" }} seems to be the problem.
+            A code repair cannot fix this. Check whether it was changed by mistake.
+          </p-message>
+        }
 
         <div class="actions">
           <p-button label="Close" severity="secondary" text (click)="close()" />

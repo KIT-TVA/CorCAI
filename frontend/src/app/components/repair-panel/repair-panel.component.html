@@ -1,5 +1,38 @@
 <div class="repair-panel">
   @switch (phase()) {
+    @case ("specChange") {
+      @if (specChange; as change) {
+        <div class="spec-change">
+          <div class="spec-change-title">
+            <i class="pi pi-exclamation-triangle"></i> {{ specChangeTitle(change) }}
+          </div>
+          <div>{{ specChangeText(change) }}</div>
+          @if (change.postChanged) {
+            <div class="diff">
+              <div class="diff-old"><span class="diff-sign">−</span>{{ change.oldPost }}</div>
+              <div class="diff-new"><span class="diff-sign">+</span>{{ change.newPost }}</div>
+            </div>
+          }
+          @if (change.preChanged) {
+            <div class="diff">
+              <div class="diff-old"><span class="diff-sign">−</span>{{ change.oldPre }}</div>
+              <div class="diff-new"><span class="diff-sign">+</span>{{ change.newPre }}</div>
+            </div>
+          }
+          <small class="muted">Detected by WebCorC from KeY's earlier proof (no AI).</small>
+        </div>
+      }
+      <div class="actions">
+        <p-button label="Close" (click)="close()" />
+        <p-button
+          label="The change was intended – ask the Repairer anyway"
+          severity="secondary"
+          outlined
+          (click)="askRepairer()"
+        />
+      </div>
+    }
+
     @case ("loading") {
       <div class="flex items-center gap-4 py-4">
         <p-progress-spinner strokeWidth="6" class="spinner" />
@@ -38,6 +71,13 @@
 
       @if (notice()) {
         <p-message severity="warn" icon="pi pi-info-circle">{{ notice() }}</p-message>
+      }
+
+      @if (specificationProblem()) {
+        <div class="ai-reason">
+          <span class="ai-label"><i class="pi pi-sparkles"></i> AI</span>
+          {{ specificationProblem() }}
+        </div>
       }
 
       @for (view of proposals(); track view.proposal; let i = $index) {

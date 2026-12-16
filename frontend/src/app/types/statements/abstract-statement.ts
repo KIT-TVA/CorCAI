@@ -6,6 +6,7 @@ import { IRepetitionStatement } from "./repetition-statement";
 import { ISkipStatement } from "./strong-weak-statement";
 import { ISelectionStatement } from "./selection-statement";
 import { IProofResult } from "../proof-result";
+import type { StepSnapshot } from "../specification-change";
 
 export type IAbstractStatementImpl =
   | IStatement
@@ -43,6 +44,8 @@ export interface IAbstractStatement {
   position?: IPosition;
   /** KeY results of the last verification of this step (sent by the backend, ignored when sent back). */
   proofResults?: IProofResult[];
+  /** Conditions and own parts at the last successful KeY proof, to detect later pre/post changes. */
+  lastProven?: StepSnapshot;
 }
 
 /**
@@ -54,6 +57,7 @@ export class AbstractStatement implements IAbstractStatement {
   public isProven = false;
   public nodeState: 'verified' | 'unverified' | 'failed';
   public proofResults?: IProofResult[];
+  public lastProven?: StepSnapshot;
     constructor(
     public name: string,
     public type:

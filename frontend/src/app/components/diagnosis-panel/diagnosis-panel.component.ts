@@ -21,6 +21,11 @@ import {
 } from "../../types/diagnosis";
 import { describeObligation, formatOpenGoal } from "../../types/proof-result";
 import { RepairPanelComponent } from "../repair-panel/repair-panel.component";
+import {
+  describeSpecificationChange,
+  SpecificationChange,
+  specificationChangeTitle,
+} from "../../types/specification-change";
 
 type Phase = "loading" | "result" | "error";
 
@@ -55,6 +60,8 @@ export class DiagnosisPanelComponent implements OnInit, OnDestroy {
   protected readonly elapsedSeconds = signal(0);
   protected readonly modelLabel = this.repairService.modelLabel;
   protected readonly keyFacts: KeyFact[] = this.collectKeyFacts();
+  /** Set when the step fails only because its pre/postcondition changed since it was last proven. */
+  protected readonly specChange = this.repairService.specificationChange(this.node);
 
   private request?: Subscription;
   private timer?: ReturnType<typeof setInterval>;
@@ -98,12 +105,30 @@ export class DiagnosisPanelComponent implements OnInit, OnDestroy {
     this.ref.close();
   }
 
-  /** A repair makes sense for real or unclear errors on steps the Repairer supports. */
+  /**
+   * A code repair makes sense only for real or unclear errors in the step itself,
+   * not when the pre/postcondition is the problem (a code change cannot fix that).
+   */
   protected canSuggestRepair(diagnosis: Diagnosis): boolean {
     return (
       this.repairService.canRepair(this.node) &&
+      !this.specChange &&
+      !this.blamesSpecification(diagnosis) &&
       (diagnosis.category === "ERROR_IN_STEP" || diagnosis.category === "UNCLEAR")
     );
+  }
+
+  /** The AI names the pre- or postcondition as the culprit. */
+  protected blamesSpecification(diagnosis: Diagnosis): boolean {
+    return diagnosis.culprit === "PRECONDITION" || diagnosis.culprit === "POSTCONDITION";
+  }
+
+  protected specChangeTitle(change: SpecificationChange): string {
+    return specificationChangeTitle(change);
+  }
+
+  protected specChangeText(change: SpecificationChange): string {
+    return describeSpecificationChange(change);
   }
 
   /** Diagnose → Repair: opens the Repairer with this diagnosis as extra input. */

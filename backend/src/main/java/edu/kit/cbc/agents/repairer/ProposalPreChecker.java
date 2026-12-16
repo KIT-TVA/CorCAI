@@ -13,7 +13,9 @@ import edu.kit.cbc.common.corc.proof.ProofContext;
 import edu.kit.cbc.common.corc.proof.ProofObligation;
 import edu.kit.cbc.common.corc.proof.ProofResult;
 import edu.kit.cbc.common.corc.proof.ProofStatus;
+import edu.kit.cbc.projects.files.controller.FilesController;
 import io.micronaut.context.annotation.Value;
+import io.micronaut.core.annotation.Nullable;
 import jakarta.annotation.PreDestroy;
 import jakarta.inject.Singleton;
 import java.io.IOException;
@@ -51,14 +53,23 @@ public class ProposalPreChecker {
         "An intermediate condition only affects the child steps. Verify after accepting.";
 
     private final long timeoutSeconds;
+    private final FilesController filesController;
     private final ExecutorService executor = Executors.newCachedThreadPool(runnable -> {
         Thread thread = new Thread(runnable, "repair-precheck");
         thread.setDaemon(true);
         return thread;
     });
 
-    public ProposalPreChecker(@Value("${agents.precheck.timeout-seconds:30}") long timeoutSeconds) {
+    /**
+     * Creates the pre-checker.
+     *
+     * @param timeoutSeconds maximum time KeY may spend on one proposal
+     * @param filesController access to project files, used to load predicate definitions; may be null in tests
+     */
+    public ProposalPreChecker(@Value("${agents.precheck.timeout-seconds:30}") long timeoutSeconds,
+                              @Nullable FilesController filesController) {
         this.timeoutSeconds = timeoutSeconds;
+        this.filesController = filesController;
     }
 
     /**
@@ -99,11 +110,12 @@ public class ProposalPreChecker {
 
     private KeyPreCheck runKeY(StepRequest request, RepairProposal proposal) throws IOException {
         Path proofFolder = Files.createTempDirectory("repair_precheck");
+        List<Path> includeFiles = projectIncludeFiles(request.projectId());
         try {
             ProofContext context = ProofContext.builder()
                 .cbCFormula(formulaFor(request))
                 .proofFolder(proofFolder)
-                .includeFiles(new ArrayList<>())
+                .includeFiles(new ArrayList<>(includeFiles))
                 .javaSrcFiles(new ArrayList<>())
                 .existingProofFiles(new ArrayList<>())
                 .logger(message -> {})
@@ -117,6 +129,25 @@ public class ProposalPreChecker {
             };
         } finally {
             FileUtil.deleteDirectory(proofFolder);
+            if (!includeFiles.isEmpty()) {
+                FileUtil.deleteDirectory(includeFiles.get(0).getParent());
+            }
+        }
+    }
+
+    /**
+     * Loads the project's .key files from its include folder (e.g. predicate definitions such as partSort),
+     * the same way a normal verification does. Without them KeY cannot load conditions that use predicates.
+     */
+    private List<Path> projectIncludeFiles(String projectId) {
+        if (projectId == null || projectId.isBlank() || filesController == null) {
+            return List.of();
+        }
+        try {
+            return filesController.retrieveFiles(projectId, ".key", "include");
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warning("Repair pre-check could not load the project's include files: " + e.getMessage());
+            return List.of();
         }
     }
 
